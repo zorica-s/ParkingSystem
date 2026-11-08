@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Parking.Api.Dtos;
+using Parking.Api.Services;
+
+namespace Parking.Api.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+[AllowAnonymous] // register and login don't need a token
+public class AuthController : ControllerBase
+{
+    private readonly IAuthService _authService;
+
+    public AuthController(IAuthService authService)
+    {
+        _authService = authService;
+    }
+
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
+    {
+        var response = await _authService.RegisterAsync(request);
+        if (response == null)
+        {
+            return Conflict("Email is already registered.");
+        }
+        return Ok(response);
+    }
+
+    [HttpPost("login")]
+    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
+    {
+        var response = await _authService.LoginAsync(request);
+        if (response == null)
+        {
+            return Unauthorized("Wrong email or password.");
+        }
+        return Ok(response);
+    }
+}
