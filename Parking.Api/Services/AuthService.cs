@@ -11,21 +11,21 @@ namespace Parking.Api.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly IUserRepository _users;
-    private readonly IConfiguration _config;
-    private readonly PasswordHasher<AppUser> _hasher = new();
+    private readonly IUserRepository userRepository;
+    private readonly IConfiguration config;
+    private readonly PasswordHasher<AppUser> hasher = new();
 
-    public AuthService(IUserRepository users, IConfiguration config)
+    public AuthService(IUserRepository userRepository, IConfiguration config)
     {
-        _users = users;
-        _config = config;
+        this.userRepository = userRepository;
+        this.config = config;
     }
 
     public async Task<AuthResponse?> RegisterAsync(RegisterRequest request)
     {
         var email = request.Email.Trim().ToLower();
 
-        if (await _users.GetByEmailAsync(email) != null)
+        if (await userRepository.GetByEmailAsync(email) != null)
         {
             return null;
         }
@@ -36,21 +36,21 @@ public class AuthService : IAuthService
             Email = email,
             FullName = request.FullName.Trim()
         };
-        user.PasswordHash = _hasher.HashPassword(user, request.Password);
+        user.PasswordHash = hasher.HashPassword(user, request.Password);
 
-        await _users.AddAsync(user);
+        await userRepository.AddAsync(user);
         return CreateResponse(user);
     }
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request)
     {
-        var user = await _users.GetByEmailAsync(request.Email.Trim().ToLower());
+        var user = await userRepository.GetByEmailAsync(request.Email.Trim().ToLower());
         if (user == null)
         {
             return null;
         }
 
-        var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+        var result = hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (result == PasswordVerificationResult.Failed)
         {
             return null;
@@ -72,13 +72,13 @@ public class AuthService : IAuthService
     // The token holds the user id, so other endpoints know who is calling.
     private string CreateToken(AppUser user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!));
 
         var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
+            issuer: config["Jwt:Issuer"],
+            audience: config["Jwt:Audience"],
             claims: [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())],
-            expires: DateTime.UtcNow.AddMinutes(int.Parse(_config["Jwt:ExpiresMinutes"]!)),
+            expires: DateTime.UtcNow.AddMinutes(int.Parse(config["Jwt:ExpiresMinutes"]!)),
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
         return new JwtSecurityTokenHandler().WriteToken(token);

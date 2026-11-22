@@ -15,6 +15,13 @@ export async function apiRequest(path, method = 'GET', body = null) {
     body: body ? JSON.stringify(body) : null,
   })
 
+  // The login token expired (or is invalid): log out and go to the login page.
+  if (response.status === 401 && savedUser) {
+    localStorage.removeItem('user')
+    window.location.href = '/login'
+    return null
+  }
+
   if (!response.ok) {
     throw new Error(await readError(response))
   }

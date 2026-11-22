@@ -10,17 +10,17 @@ namespace Parking.Api.Controllers;
 [AllowAnonymous] // register and login don't need a token
 public class AuthController : ControllerBase
 {
-    private readonly IAuthService _authService;
+    private readonly IAuthService authService;
 
     public AuthController(IAuthService authService)
     {
-        _authService = authService;
+        this.authService = authService;
     }
 
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
     {
-        var response = await _authService.RegisterAsync(request);
+        var response = await authService.RegisterAsync(request);
         if (response == null)
         {
             return Conflict("Email is already registered.");
@@ -31,7 +31,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
-        var response = await _authService.LoginAsync(request);
+        var response = await authService.LoginAsync(request);
         if (response == null)
         {
             return Unauthorized("Wrong email or password.");

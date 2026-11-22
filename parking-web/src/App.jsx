@@ -1,8 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './AuthContext'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import VehiclesPage from './pages/VehiclesPage'
 
 // Pages that need login send the user to /login if nobody is logged in.
 function RequireLogin({ children }) {
@@ -14,7 +15,15 @@ function Header() {
   const { user, logout } = useAuth()
   return (
     <header>
-      <span className="logo">Parking</span>
+      <span>
+        <span className="logo">Parking</span>
+        {user && (
+          <nav>
+            <Link to="/">Home</Link>
+            <Link to="/vehicles">My vehicles</Link>
+          </nav>
+        )}
+      </span>
       {user && (
         <span>
           {user.fullName} <button className="link" onClick={logout}>Logout</button>
@@ -34,6 +43,7 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/" element={<RequireLogin><HomePage /></RequireLogin>} />
+            <Route path="/vehicles" element={<RequireLogin><VehiclesPage /></RequireLogin>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
