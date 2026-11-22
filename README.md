@@ -21,3 +21,13 @@ Requirements: .NET 10 SDK and SQL Server on `localhost`.
    ```
    dotnet run --project Parking.Api
    ```
+
+4. Run the frontend (needs Node.js), in another terminal:
+
+   ```
+   cd parking-web
+   npm install
+   npm run dev
+   ```
+
+   Then open http://localhost:5173.
