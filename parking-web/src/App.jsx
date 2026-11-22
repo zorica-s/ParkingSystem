@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import VehiclesPage from './pages/VehiclesPage'
+import ZonesPage from './pages/ZonesPage'
 
 // Pages that need login send the user to /login if nobody is logged in.
 function RequireLogin({ children }) {
@@ -20,6 +21,7 @@ function Header() {
         {user && (
           <nav>
             <Link to="/">Home</Link>
+            <Link to="/zones">Zones</Link>
             <Link to="/vehicles">My vehicles</Link>
           </nav>
         )}
@@ -43,6 +45,7 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/" element={<RequireLogin><HomePage /></RequireLogin>} />
+            <Route path="/zones" element={<RequireLogin><ZonesPage /></RequireLogin>} />
             <Route path="/vehicles" element={<RequireLogin><VehiclesPage /></RequireLogin>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>

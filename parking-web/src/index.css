@@ -118,6 +118,25 @@ button.small {
   background: #c62828;
 }
 
+.zone {
+  padding: 12px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.zone h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.zone p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.muted {
+  color: #666;
+}
+
 .error {
   color: #c62828;
   font-size: 14px;
