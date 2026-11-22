@@ -16,12 +16,15 @@ builder.Services.AddDbContext<ParkingDbContext>(options =>
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<IZoneRepository, ZoneRepository>();
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<ISessionRepository, SessionRepository>();
 
 // Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
 builder.Services.AddScoped<IZoneService, ZoneService>();
 builder.Services.AddScoped<IPriceService, PriceService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
 
 // The JWT key is a secret, so it is not in appsettings.json (and not in git).
 // For development it is kept in user secrets, see README.md.

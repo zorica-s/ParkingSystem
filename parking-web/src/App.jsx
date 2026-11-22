@@ -2,7 +2,9 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './AuthContext'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import OrderPage from './pages/OrderPage'
 import RegisterPage from './pages/RegisterPage'
+import StartParkingPage from './pages/StartParkingPage'
 import VehiclesPage from './pages/VehiclesPage'
 import ZonesPage from './pages/ZonesPage'
 
@@ -21,6 +23,7 @@ function Header() {
         {user && (
           <nav>
             <Link to="/">Home</Link>
+            <Link to="/start">Start parking</Link>
             <Link to="/zones">Zones</Link>
             <Link to="/vehicles">My vehicles</Link>
           </nav>
@@ -45,6 +48,8 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/" element={<RequireLogin><HomePage /></RequireLogin>} />
+            <Route path="/start" element={<RequireLogin><StartParkingPage /></RequireLogin>} />
+            <Route path="/orders/:id" element={<RequireLogin><OrderPage /></RequireLogin>} />
             <Route path="/zones" element={<RequireLogin><ZonesPage /></RequireLogin>} />
             <Route path="/vehicles" element={<RequireLogin><VehiclesPage /></RequireLogin>} />
             <Route path="*" element={<Navigate to="/" />} />

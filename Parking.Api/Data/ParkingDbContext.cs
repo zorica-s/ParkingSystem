@@ -16,6 +16,21 @@ public class ParkingDbContext : DbContext
     public DbSet<ParkingSession> Sessions => Set<ParkingSession>();
     public DbSet<SessionStatusHistory> SessionStatusHistory => Set<SessionStatusHistory>();
 
+    // All dates are saved in UTC. This tells EF to mark them as UTC when reading,
+    // so the API returns e.g. "2026-11-22T11:18:53Z" and the browser shows the right local time.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private class UtcDateTimeConverter : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>
+    {
+        public UtcDateTimeConverter()
+            : base(toDb => toDb, fromDb => DateTime.SpecifyKind(fromDb, DateTimeKind.Utc))
+        {
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUser>(e =>

@@ -1,0 +1,102 @@
+using Parking.Api.Dtos;
+using Parking.Api.Entities;
+using Parking.Api.Repositories;
+
+namespace Parking.Api.Services;
+
+public class OrderService : IOrderService
+{
+    private readonly IOrderRepository orderRepository;
+    private readonly IZoneRepository zoneRepository;
+    private readonly IVehicleRepository vehicleRepository;
+    private readonly ISessionRepository sessionRepository;
+    private readonly IPriceService priceService;
+
+    public OrderService(
+        IOrderRepository orderRepository,
+        IZoneRepository zoneRepository,
+        IVehicleRepository vehicleRepository,
+        ISessionRepository sessionRepository,
+        IPriceService priceService)
+    {
+        this.orderRepository = orderRepository;
+        this.zoneRepository = zoneRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.sessionRepository = sessionRepository;
+        this.priceService = priceService;
+    }
+
+    public async Task<(OrderResponse? Order, string? Error)> CreateAsync(Guid userId, CreateOrderRequest request)
+    {
+        var zone = await zoneRepository.GetByIdAsync(request.ZoneId);
+        if (zone == null)
+        {
+            return (null, "Zone not found.");
+        }
+
+        var vehicle = await vehicleRepository.GetByIdAsync(request.VehicleId);
+        if (vehicle == null || vehicle.UserId != userId)
+        {
+            return (null, "Vehicle not found.");
+        }
+
+        // Charging hours are local time (Serbia), so the server's local time is used here.
+        var ruleError = priceService.CheckZoneRules(zone, request.Minutes, DateTime.Now);
+        if (ruleError != null)
+        {
+            return (null, ruleError);
+        }
+
+        if (await sessionRepository.HasActiveSessionAsync(vehicle.Id))
+        {
+            return (null, "This vehicle already has an active parking.");
+        }
+
+        var order = new ParkingOrder
+        {
+            Id = Guid.NewGuid(),
+            MerchantOrderId = Guid.NewGuid(),
+            UserId = userId,
+            ZoneId = zone.Id,
+            VehicleId = vehicle.Id,
+            Type = OrderType.INITIAL,
+            Minutes = request.Minutes,
+            Amount = priceService.CalculatePrice(zone, request.Minutes),
+            Currency = zone.Currency,
+            Status = OrderStatus.CREATED,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await orderRepository.AddAsync(order);
+
+        order.Zone = zone;
+        order.Vehicle = vehicle;
+        return (ToResponse(order), null);
+    }
+
+    public async Task<OrderResponse?> GetAsync(Guid userId, Guid orderId)
+    {
+        var order = await orderRepository.GetByIdAsync(orderId);
+        if (order == null || order.UserId != userId)
+        {
+            return null;
+        }
+        return ToResponse(order);
+    }
+
+    private static OrderResponse ToResponse(ParkingOrder order)
+    {
+        return new OrderResponse
+        {
+            Id = order.Id,
+            Type = order.Type.ToString(),
+            Status = order.Status.ToString(),
+            ZoneName = order.Zone!.Name,
+            PlateNumber = order.Vehicle!.PlateNumber,
+            Minutes = order.Minutes,
+            Amount = order.Amount,
+            Currency = order.Currency,
+            CreatedAt = order.CreatedAt
+        };
+    }
+}
