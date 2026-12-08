@@ -1,4 +1,5 @@
 <Solution>
+    <Project Path="Bank.Api/Bank.Api.csproj" />
     <Project Path="Parking.Api/Parking.Api.csproj" />
     <Project Path="Psp.Api/Psp.Api.csproj" />
 </Solution>
