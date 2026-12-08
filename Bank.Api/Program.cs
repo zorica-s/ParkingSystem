@@ -27,6 +27,12 @@ if (app.Environment.IsDevelopment())
         app.Logger);
 }
 
+// Register the merchants from configuration (e.g. the parking system).
+using (var scope = app.Services.CreateScope())
+{
+    MerchantSeeder.Seed(scope.ServiceProvider.GetRequiredService<BankDbContext>(), app.Configuration);
+}
+
 app.UseHttpsRedirection();
 app.MapControllers();
 

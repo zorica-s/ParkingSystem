@@ -13,17 +13,11 @@ Three services and a React frontend:
 
 Requirements: .NET 10 SDK, SQL Server on `localhost` and Node.js.
 
-1. Set the secrets (only once). Secrets are not kept in the repository, they are saved in user secrets on your machine:
+1. Create the secrets (only once per computer). Secrets are not kept in the repository, they are saved in .NET user secrets on your machine. The script creates the JWT key, the bank card keys and the API keys between the services:
 
    ```
-   dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project Parking.Api
-   dotnet user-secrets set "Bank:CardEncryptionKey" "<32 random bytes, base64>" --project Bank.Api
-   dotnet user-secrets set "Bank:CardHashKey" "<32 random bytes, base64>" --project Bank.Api
-   dotnet user-secrets set "Bank:CvvKey" "<32 random bytes, base64>" --project Bank.Api
+   powershell -ExecutionPolicy Bypass -File scripts\setup-secrets.ps1
    ```
-
-   A random base64 key can be made in PowerShell with:
-   `[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])`
 
 2. Create the databases:
 
