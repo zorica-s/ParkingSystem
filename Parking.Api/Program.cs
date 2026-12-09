@@ -26,6 +26,13 @@ builder.Services.AddScoped<IZoneService, ZoneService>();
 builder.Services.AddScoped<IPriceService, PriceService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 
+// Client for calling the PSP over HTTPS.
+builder.Services.AddHttpClient<IPspClient, PspClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Psp:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 // The JWT key is a secret, so it is not in appsettings.json (and not in git).
 // For development it is kept in user secrets, see README.md.
 var jwtKey = builder.Configuration["Jwt:Key"]

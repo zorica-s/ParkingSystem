@@ -11,19 +11,53 @@ public class OrderService : IOrderService
     private readonly IVehicleRepository vehicleRepository;
     private readonly ISessionRepository sessionRepository;
     private readonly IPriceService priceService;
+    private readonly IPspClient pspClient;
 
     public OrderService(
         IOrderRepository orderRepository,
         IZoneRepository zoneRepository,
         IVehicleRepository vehicleRepository,
         ISessionRepository sessionRepository,
-        IPriceService priceService)
+        IPriceService priceService,
+        IPspClient pspClient)
     {
         this.orderRepository = orderRepository;
         this.zoneRepository = zoneRepository;
         this.vehicleRepository = vehicleRepository;
         this.sessionRepository = sessionRepository;
         this.priceService = priceService;
+        this.pspClient = pspClient;
+    }
+
+    public async Task<(string? CheckoutUrl, string? Error)> StartPaymentAsync(Guid userId, Guid orderId)
+    {
+        var order = await orderRepository.GetByIdAsync(orderId);
+        if (order == null || order.UserId != userId)
+        {
+            return (null, "Order not found.");
+        }
+
+        // A repeated click on Pay finds the order already PENDING and sends the same
+        // MerchantOrderId again, so the PSP returns the existing transaction.
+        if (order.Status != OrderStatus.CREATED && order.Status != OrderStatus.PENDING)
+        {
+            return (null, "This order is already finished.");
+        }
+
+        // The order is set to PENDING before the PSP is called (see system design 1.5).
+        if (order.Status == OrderStatus.CREATED)
+        {
+            order.Status = OrderStatus.PENDING;
+            await orderRepository.SaveAsync();
+        }
+
+        var checkoutUrl = await pspClient.CreateTransactionAsync(order);
+        if (checkoutUrl == null)
+        {
+            return (null, "Payment service is not available at the moment. Please try again.");
+        }
+
+        return (checkoutUrl, null);
     }
 
     public async Task<(OrderResponse? Order, string? Error)> CreateAsync(Guid userId, CreateOrderRequest request)

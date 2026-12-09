@@ -9,6 +9,11 @@ public class CreateOrderRequest
     [Required] public int Minutes { get; set; }
 }
 
+public class StartPaymentResponse
+{
+    public string CheckoutUrl { get; set; } = "";
+}
+
 public class OrderResponse
 {
     public Guid Id { get; set; }

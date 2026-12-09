@@ -6,6 +6,7 @@ export default function OrderPage() {
   const { id } = useParams()
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
+  const [paying, setPaying] = useState(false)
 
   useEffect(() => {
     apiRequest('/orders/' + id)
@@ -13,13 +14,25 @@ export default function OrderPage() {
       .catch((err) => setError(err.message))
   }, [id])
 
-  if (error) {
-    return <div className="card"><p className="error">{error}</p></div>
+  async function handlePay() {
+    setError('')
+    // The button is disabled after the first click (double click protection).
+    setPaying(true)
+    try {
+      const result = await apiRequest('/orders/' + id + '/pay', 'POST')
+      // Go to the PSP checkout page, where the user chooses the payment method.
+      window.location.href = result.checkoutUrl
+    } catch (err) {
+      setError(err.message)
+      setPaying(false)
+    }
   }
 
   if (!order) {
-    return <div className="card"><p>Loading...</p></div>
+    return <div className="card">{error ? <p className="error">{error}</p> : <p>Loading...</p>}</div>
   }
+
+  const canPay = order.status === 'CREATED' || order.status === 'PENDING'
 
   return (
     <div className="card">
@@ -30,8 +43,12 @@ export default function OrderPage() {
       <p className="price">{order.amount} {order.currency}</p>
       <p className="muted">Status: {order.status}</p>
 
-      {/* Payment is added in the card payment task. */}
-      <button disabled>Pay</button>
+      {error && <p className="error">{error}</p>}
+      {canPay && (
+        <button onClick={handlePay} disabled={paying}>
+          {paying ? 'Going to payment...' : 'Pay'}
+        </button>
+      )}
     </div>
   )
 }

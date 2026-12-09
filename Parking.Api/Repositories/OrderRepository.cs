@@ -26,4 +26,9 @@ public class OrderRepository : IOrderRepository
         db.Orders.Add(order);
         await db.SaveChangesAsync();
     }
+
+    public Task SaveAsync()
+    {
+        return db.SaveChangesAsync();
+    }
 }

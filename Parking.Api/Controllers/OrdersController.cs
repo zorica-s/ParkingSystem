@@ -27,6 +27,18 @@ public class OrdersController : ControllerBase
         return Ok(order);
     }
 
+    // Starts the payment in the PSP and returns the link to the PSP checkout page.
+    [HttpPost("{id}/pay")]
+    public async Task<ActionResult<StartPaymentResponse>> Pay(Guid id)
+    {
+        var (checkoutUrl, error) = await orderService.StartPaymentAsync(this.GetUserId(), id);
+        if (error != null)
+        {
+            return BadRequest(error);
+        }
+        return Ok(new StartPaymentResponse { CheckoutUrl = checkoutUrl! });
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<OrderResponse>> Get(Guid id)
     {

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Psp.Api.Data;
+using Psp.Api.Repositories;
+using Psp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,7 +12,14 @@ builder.Services.AddDbContext<PspDbContext>(options =>
 // Used to encrypt the clients' callback keys in the database.
 builder.Services.AddDataProtection();
 
-// Repositories and services are registered here as they are added.
+// Repositories
+builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
+builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
+// Services
+builder.Services.AddScoped<ITransactionService, TransactionService>();
+builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
