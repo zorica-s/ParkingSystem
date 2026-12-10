@@ -39,7 +39,12 @@ public static class CheckoutPage
 
     public static string NotFound()
     {
-        return Layout("<p>Payment not found.</p>");
+        return Message("Payment not found.");
+    }
+
+    public static string Message(string message)
+    {
+        return Layout($"<p>{WebUtility.HtmlEncode(message)}</p>");
     }
 
     private static string Layout(string body)

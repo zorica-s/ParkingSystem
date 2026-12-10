@@ -21,6 +21,13 @@ builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 
+// Client for calling the bank over HTTPS.
+builder.Services.AddHttpClient<IBankClient, BankClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Bank:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

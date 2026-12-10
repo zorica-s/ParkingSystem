@@ -1,0 +1,72 @@
+using Bank.Api.Data;
+using Bank.Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bank.Api.Repositories;
+
+public class PaymentRequestRepository : IPaymentRequestRepository
+{
+    private readonly BankDbContext db;
+
+    public PaymentRequestRepository(BankDbContext db)
+    {
+        this.db = db;
+    }
+
+    public Task<PaymentRequest?> GetByIdAsync(Guid paymentId)
+    {
+        return db.PaymentRequests.Include(p => p.Merchant).FirstOrDefaultAsync(p => p.PaymentId == paymentId);
+    }
+
+    public Task<PaymentRequest?> GetByStanAsync(Guid merchantId, string stan, DateTime pspTimestamp)
+    {
+        return db.PaymentRequests.FirstOrDefaultAsync(p =>
+            p.MerchantId == merchantId && p.Stan == stan && p.PspTimestamp == pspTimestamp);
+    }
+
+    public async Task AddAsync(PaymentRequest request)
+    {
+        db.PaymentRequests.Add(request);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<bool> TryMarkUsedAsync(Guid paymentId)
+    {
+        var updated = await db.PaymentRequests
+            .Where(p => p.PaymentId == paymentId && !p.Used)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Used, true));
+        return updated == 1;
+    }
+
+    public async Task<bool> ReserveAndMarkPaidAsync(PaymentRequest payment, Guid payerAccountId)
+    {
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        // One UPDATE that checks and reserves at the same time:
+        //   UPDATE Accounts SET Reserved = Reserved + @amount WHERE Id = @id AND Balance - Reserved >= @amount
+        // Two payments from the same account at the same time can't both pass (special case 8).
+        var amount = payment.Amount;
+        var reserved = await db.Accounts
+            .Where(a => a.Id == payerAccountId && a.Balance - a.Reserved >= amount)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Reserved, a => a.Reserved + amount));
+
+        if (reserved == 0)
+        {
+            return false;
+        }
+
+        payment.Status = PaymentStatus.SUCCESS;
+        payment.PayerAccountId = payerAccountId;
+        payment.GlobalTransactionId = Guid.NewGuid().ToString("N").ToUpper();
+        payment.AcquirerTimestamp = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+        return true;
+    }
+
+    public Task SaveAsync()
+    {
+        return db.SaveChangesAsync();
+    }
+}

@@ -22,4 +22,16 @@ public class CheckoutController : Controller
         var html = view == null ? CheckoutPage.NotFound() : CheckoutPage.Render(view);
         return Content(html, "text/html");
     }
+
+    // The user chose a payment method on the checkout page.
+    [HttpPost("{id}/method")]
+    public async Task<IActionResult> ChooseMethod(Guid id, [FromForm] string method)
+    {
+        var (redirectUrl, message) = await checkoutService.ChooseMethodAsync(id, method);
+        if (redirectUrl != null)
+        {
+            return Redirect(redirectUrl);
+        }
+        return Content(CheckoutPage.Message(message!), "text/html");
+    }
 }

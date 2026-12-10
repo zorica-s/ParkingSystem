@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Psp.Api.Entities;
 using Psp.Api.Repositories;
 
 namespace Psp.Api.Services;
@@ -5,10 +7,17 @@ namespace Psp.Api.Services;
 public class CheckoutService : ICheckoutService
 {
     private readonly ITransactionRepository transactionRepository;
+    private readonly IAuditLogRepository auditLogRepository;
+    private readonly IBankClient bankClient;
 
-    public CheckoutService(ITransactionRepository transactionRepository)
+    public CheckoutService(
+        ITransactionRepository transactionRepository,
+        IAuditLogRepository auditLogRepository,
+        IBankClient bankClient)
     {
         this.transactionRepository = transactionRepository;
+        this.auditLogRepository = auditLogRepository;
+        this.bankClient = bankClient;
     }
 
     public async Task<CheckoutView?> GetAsync(Guid transactionId)
@@ -33,5 +42,60 @@ public class CheckoutService : ICheckoutService
                 .Select(p => (p.PaymentMethod!.Code, p.PaymentMethod.Name))
                 .ToList()
         };
+    }
+
+    public async Task<(string? RedirectUrl, string? Message)> ChooseMethodAsync(Guid transactionId, string methodCode)
+    {
+        var transaction = await transactionRepository.GetByIdAsync(transactionId);
+        if (transaction == null)
+        {
+            return (null, "Payment not found.");
+        }
+
+        // The user went back and chose again: continue with the bank page that already exists.
+        if (transaction.Status == TransactionStatus.PENDING && transaction.PaymentUrl != null)
+        {
+            return (transaction.PaymentUrl, null);
+        }
+
+        if (transaction.Status != TransactionStatus.CREATED)
+        {
+            return (null, "This payment has already been started.");
+        }
+
+        var method = transaction.Client!.PaymentMethods
+            .FirstOrDefault(p => p.IsActive && p.PaymentMethod!.Code == methodCode)?.PaymentMethod;
+        if (method == null)
+        {
+            return (null, "This payment method is not available.");
+        }
+
+        if (method.Code == "QR")
+        {
+            return (null, "QR payment is not available yet.");
+        }
+
+        // STAN and PSP_TIMESTAMP identify the payment between the PSP and the bank (Table 2).
+        // The transaction is set to PENDING before the bank is called (see system design 1.5).
+        transaction.PaymentMethodId = method.Id;
+        transaction.Stan = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        transaction.PspTimestamp = DateTime.UtcNow;
+        transaction.Status = TransactionStatus.PENDING;
+        await transactionRepository.SaveAsync();
+        await auditLogRepository.AddAsync("TRANSACTION_PENDING",
+            $"Transaction {transaction.Id}, method {method.Code}, STAN {transaction.Stan}");
+
+        var bankPayment = await bankClient.CreatePaymentAsync(transaction, transaction.Client.BankMerchantId, method.Code);
+        if (bankPayment == null)
+        {
+            // Technical error: the user goes to the client's ERROR_URL, the transaction stays PENDING.
+            return ($"{transaction.Client.ErrorUrl}?orderId={transaction.MerchantOrderId}", null);
+        }
+
+        transaction.PaymentId = bankPayment.Value.PaymentId;
+        transaction.PaymentUrl = bankPayment.Value.PaymentUrl;
+        await transactionRepository.SaveAsync();
+
+        return (transaction.PaymentUrl, null);
     }
 }

@@ -1,0 +1,128 @@
+using Bank.Api.Entities;
+using Bank.Api.Repositories;
+
+namespace Bank.Api.Services;
+
+// Card payment on the bank payment page (specification, card payment steps 4 and 5).
+public class CardPaymentService : ICardPaymentService
+{
+    private readonly IPaymentRequestRepository paymentRequestRepository;
+    private readonly ICardRepository cardRepository;
+    private readonly ICardSecurityService cardSecurity;
+
+    public CardPaymentService(
+        IPaymentRequestRepository paymentRequestRepository,
+        ICardRepository cardRepository,
+        ICardSecurityService cardSecurity)
+    {
+        this.paymentRequestRepository = paymentRequestRepository;
+        this.cardRepository = cardRepository;
+        this.cardSecurity = cardSecurity;
+    }
+
+    public async Task<PaymentPageView?> GetPageAsync(Guid paymentId)
+    {
+        var payment = await paymentRequestRepository.GetByIdAsync(paymentId);
+        if (payment == null)
+        {
+            return null;
+        }
+
+        await ExpireIfNeededAsync(payment);
+        return ToView(payment);
+    }
+
+    public async Task<CardPaymentResult> PayAsync(Guid paymentId, CardForm form)
+    {
+        var payment = await paymentRequestRepository.GetByIdAsync(paymentId);
+        if (payment == null)
+        {
+            return new CardPaymentResult { Outcome = CardPaymentOutcome.NotFound };
+        }
+
+        await ExpireIfNeededAsync(payment);
+        var view = ToView(payment);
+        if (view.ClosedMessage != null)
+        {
+            return new CardPaymentResult { Outcome = CardPaymentOutcome.LinkClosed, Page = view, Message = view.ClosedMessage };
+        }
+
+        // 1. Check the form. Wrong input is shown on the form and doesn't use the one attempt.
+        var check = CardValidator.Validate(form.CardNumber, form.HolderName, form.Expiry, form.Cvv, DateTime.UtcNow);
+        if (!check.IsValid)
+        {
+            return new CardPaymentResult { Outcome = CardPaymentOutcome.InvalidForm, Page = view, Errors = check.Errors };
+        }
+
+        // 2. From here on the bank tries to charge the card, so the link is used up (one attempt only).
+        if (!await paymentRequestRepository.TryMarkUsedAsync(paymentId))
+        {
+            return new CardPaymentResult { Outcome = CardPaymentOutcome.LinkClosed, Page = view, Message = "This payment link has already been used." };
+        }
+
+        // 3. Find the card and check its data (the CVV is calculated, it is not stored).
+        var card = await cardRepository.GetByPanHashAsync(cardSecurity.HashPan(check.Pan));
+        var cardDataCorrect = card != null
+            && card.ExpMonth == check.ExpMonth
+            && card.ExpYear == check.ExpYear
+            && string.Equals(card.HolderName, form.HolderName!.Trim(), StringComparison.OrdinalIgnoreCase)
+            && cardSecurity.CalculateCvv(check.Pan, card.ExpMonth, card.ExpYear) == form.Cvv;
+
+        if (!cardDataCorrect)
+        {
+            return await FailAsync(payment, view, "The card data is not correct.");
+        }
+
+        if (card!.Account!.Currency != payment.Currency)
+        {
+            return await FailAsync(payment, view, $"This card can't be used for payments in {payment.Currency}.");
+        }
+
+        // 4. Reserve the money (the purchase is finished when the money is reserved).
+        if (!await paymentRequestRepository.ReserveAndMarkPaidAsync(payment, card.AccountId))
+        {
+            return await FailAsync(payment, view, "There is not enough money on the account.");
+        }
+
+        return new CardPaymentResult { Outcome = CardPaymentOutcome.Success, Page = view, Message = "Payment successful." };
+    }
+
+    private async Task<CardPaymentResult> FailAsync(PaymentRequest payment, PaymentPageView view, string message)
+    {
+        payment.Status = PaymentStatus.FAILED;
+        await paymentRequestRepository.SaveAsync();
+        return new CardPaymentResult { Outcome = CardPaymentOutcome.Failed, Page = view, Message = message };
+    }
+
+    // A link that was not used within 10 minutes becomes EXPIRED.
+    private async Task ExpireIfNeededAsync(PaymentRequest payment)
+    {
+        if (payment.Status == PaymentStatus.CREATED && !payment.Used && payment.ExpiresAt < DateTime.UtcNow)
+        {
+            payment.Status = PaymentStatus.EXPIRED;
+            await paymentRequestRepository.SaveAsync();
+        }
+    }
+
+    private static PaymentPageView ToView(PaymentRequest payment)
+    {
+        string? closed = null;
+        if (payment.Status == PaymentStatus.EXPIRED)
+        {
+            closed = "This payment link has expired (it is valid 10 minutes).";
+        }
+        else if (payment.Used || payment.Status != PaymentStatus.CREATED)
+        {
+            closed = "This payment link has already been used.";
+        }
+
+        return new PaymentPageView
+        {
+            PaymentId = payment.PaymentId,
+            MerchantName = payment.Merchant!.Name,
+            Amount = payment.Amount,
+            Currency = payment.Currency,
+            ClosedMessage = closed
+        };
+    }
+}

@@ -1,4 +1,5 @@
 using Bank.Api.Data;
+using Bank.Api.Repositories;
 using Bank.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,8 +8,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<BankDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("BankDb")));
 
+// Repositories
+builder.Services.AddScoped<IMerchantRepository, MerchantRepository>();
+builder.Services.AddScoped<IPaymentRequestRepository, PaymentRequestRepository>();
+builder.Services.AddScoped<ICardRepository, CardRepository>();
+
 // Services
 builder.Services.AddSingleton<ICardSecurityService, CardSecurityService>();
+builder.Services.AddScoped<IPaymentRequestService, PaymentRequestService>();
+builder.Services.AddScoped<ICardPaymentService, CardPaymentService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
