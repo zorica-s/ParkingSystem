@@ -15,10 +15,12 @@ public class OrderRepository : IOrderRepository
 
     public Task<ParkingOrder?> GetByIdAsync(Guid id)
     {
-        return db.Orders
-            .Include(o => o.Zone)
-            .Include(o => o.Vehicle)
-            .FirstOrDefaultAsync(o => o.Id == id);
+        return WithDetails().FirstOrDefaultAsync(o => o.Id == id);
+    }
+
+    public Task<ParkingOrder?> GetByMerchantOrderIdAsync(Guid merchantOrderId)
+    {
+        return WithDetails().FirstOrDefaultAsync(o => o.MerchantOrderId == merchantOrderId);
     }
 
     public async Task AddAsync(ParkingOrder order)
@@ -30,5 +32,14 @@ public class OrderRepository : IOrderRepository
     public Task SaveAsync()
     {
         return db.SaveChangesAsync();
+    }
+
+    private IQueryable<ParkingOrder> WithDetails()
+    {
+        return db.Orders
+            .Include(o => o.Zone)
+            .Include(o => o.Vehicle)
+            .Include(o => o.Session)
+            .Include(o => o.User);
     }
 }

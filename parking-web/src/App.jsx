@@ -2,7 +2,9 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './AuthContext'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import MyParkingPage from './pages/MyParkingPage'
 import OrderPage from './pages/OrderPage'
+import PaymentResultPage from './pages/PaymentResultPage'
 import RegisterPage from './pages/RegisterPage'
 import StartParkingPage from './pages/StartParkingPage'
 import VehiclesPage from './pages/VehiclesPage'
@@ -24,6 +26,7 @@ function Header() {
           <nav>
             <Link to="/">Home</Link>
             <Link to="/start">Start parking</Link>
+            <Link to="/parking">My parking</Link>
             <Link to="/zones">Zones</Link>
             <Link to="/vehicles">My vehicles</Link>
           </nav>
@@ -50,6 +53,10 @@ export default function App() {
             <Route path="/" element={<RequireLogin><HomePage /></RequireLogin>} />
             <Route path="/start" element={<RequireLogin><StartParkingPage /></RequireLogin>} />
             <Route path="/orders/:id" element={<RequireLogin><OrderPage /></RequireLogin>} />
+            <Route path="/parking" element={<RequireLogin><MyParkingPage /></RequireLogin>} />
+            <Route path="/payment/success" element={<RequireLogin><PaymentResultPage result="success" /></RequireLogin>} />
+            <Route path="/payment/failed" element={<RequireLogin><PaymentResultPage result="failed" /></RequireLogin>} />
+            <Route path="/payment/error" element={<RequireLogin><PaymentResultPage result="error" /></RequireLogin>} />
             <Route path="/zones" element={<RequireLogin><ZonesPage /></RequireLogin>} />
             <Route path="/vehicles" element={<RequireLogin><VehiclesPage /></RequireLogin>} />
             <Route path="*" element={<Navigate to="/" />} />

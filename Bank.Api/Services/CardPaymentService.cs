@@ -9,15 +9,18 @@ public class CardPaymentService : ICardPaymentService
     private readonly IPaymentRequestRepository paymentRequestRepository;
     private readonly ICardRepository cardRepository;
     private readonly ICardSecurityService cardSecurity;
+    private readonly IPspNotifier pspNotifier;
 
     public CardPaymentService(
         IPaymentRequestRepository paymentRequestRepository,
         ICardRepository cardRepository,
-        ICardSecurityService cardSecurity)
+        ICardSecurityService cardSecurity,
+        IPspNotifier pspNotifier)
     {
         this.paymentRequestRepository = paymentRequestRepository;
         this.cardRepository = cardRepository;
         this.cardSecurity = cardSecurity;
+        this.pspNotifier = pspNotifier;
     }
 
     public async Task<PaymentPageView?> GetPageAsync(Guid paymentId)
@@ -84,6 +87,8 @@ public class CardPaymentService : ICardPaymentService
             return await FailAsync(payment, view, "There is not enough money on the account.");
         }
 
+        // 5. Send the result to the PSP (step 6 of the specification).
+        await pspNotifier.SendResultAsync(payment);
         return new CardPaymentResult { Outcome = CardPaymentOutcome.Success, Page = view, Message = "Payment successful." };
     }
 
@@ -91,6 +96,7 @@ public class CardPaymentService : ICardPaymentService
     {
         payment.Status = PaymentStatus.FAILED;
         await paymentRequestRepository.SaveAsync();
+        await pspNotifier.SendResultAsync(payment);
         return new CardPaymentResult { Outcome = CardPaymentOutcome.Failed, Page = view, Message = message };
     }
 

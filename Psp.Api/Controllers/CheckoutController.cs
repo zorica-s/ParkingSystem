@@ -9,10 +9,25 @@ namespace Psp.Api.Controllers;
 public class CheckoutController : Controller
 {
     private readonly ICheckoutService checkoutService;
+    private readonly IPaymentResultService paymentResultService;
 
-    public CheckoutController(ICheckoutService checkoutService)
+    public CheckoutController(ICheckoutService checkoutService, IPaymentResultService paymentResultService)
     {
         this.checkoutService = checkoutService;
+        this.paymentResultService = paymentResultService;
+    }
+
+    // After paying on the bank page, the user comes back here and the PSP sends them
+    // to the client's SUCCESS_URL, FAILED_URL or ERROR_URL.
+    [HttpGet("return/{paymentId}")]
+    public async Task<IActionResult> Return(Guid paymentId)
+    {
+        var url = await paymentResultService.GetReturnUrlAsync(paymentId);
+        if (url == null)
+        {
+            return Content(CheckoutPage.NotFound(), "text/html");
+        }
+        return Redirect(url);
     }
 
     [HttpGet("{id}")]

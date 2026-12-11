@@ -9,10 +9,12 @@ namespace Bank.Api.Controllers;
 public class PayController : Controller
 {
     private readonly ICardPaymentService cardPaymentService;
+    private readonly IConfiguration config;
 
-    public PayController(ICardPaymentService cardPaymentService)
+    public PayController(ICardPaymentService cardPaymentService, IConfiguration config)
     {
         this.cardPaymentService = cardPaymentService;
+        this.config = config;
     }
 
     [HttpGet("{id}")]
@@ -25,7 +27,7 @@ public class PayController : Controller
         }
         if (view.ClosedMessage != null)
         {
-            return Html(PaymentPage.Message(view, view.ClosedMessage, false));
+            return Html(PaymentPage.Message(view, view.ClosedMessage, false, ReturnUrl(id)));
         }
         return Html(PaymentPage.Form(view));
     }
@@ -39,9 +41,15 @@ public class PayController : Controller
         {
             CardPaymentOutcome.NotFound => Html(PaymentPage.Message(null, "Payment not found.", false)),
             CardPaymentOutcome.InvalidForm => Html(PaymentPage.Form(result.Page!, result.Errors, form)),
-            CardPaymentOutcome.Success => Html(PaymentPage.Message(result.Page, result.Message, true)),
-            _ => Html(PaymentPage.Message(result.Page, result.Message, false))
+            CardPaymentOutcome.Success => Html(PaymentPage.Message(result.Page, result.Message, true, ReturnUrl(id))),
+            _ => Html(PaymentPage.Message(result.Page, result.Message, false, ReturnUrl(id)))
         };
+    }
+
+    // The user goes back to the shop through the PSP, which knows the shop's SUCCESS/FAILED/ERROR pages.
+    private string ReturnUrl(Guid paymentId)
+    {
+        return $"{config["Psp:BaseUrl"]}/checkout/return/{paymentId}";
     }
 
     private ContentResult Html(string html)

@@ -50,13 +50,21 @@ public static class PaymentPage
             """);
     }
 
-    public static string Message(PaymentPageView? view, string message, bool success)
+    // returnUrl: link back to the shop (through the PSP). The page also goes there by itself after 3 seconds.
+    public static string Message(PaymentPageView? view, string message, bool success, string? returnUrl = null)
     {
         var header = view == null ? "" : Header(view);
         var css = success ? "success" : "error";
+        var back = returnUrl == null ? "" : $"""
+            <meta http-equiv="refresh" content="3;url={WebUtility.HtmlEncode(returnUrl)}">
+            <p class="muted">You will be returned to the shop in a few seconds.</p>
+            <a class="button" href="{WebUtility.HtmlEncode(returnUrl)}">Back to the shop</a>
+            """;
+
         return Layout($"""
             {header}
             <div class="{css}">{WebUtility.HtmlEncode(message)}</div>
+            {back}
             """);
     }
 
@@ -92,6 +100,7 @@ public static class PaymentPage
                 button { width: 100%; padding: 12px; border: none; border-radius: 4px; background: #6a1b9a; color: white; font-size: 16px; cursor: pointer; }
                 .error { color: #c62828; margin: 8px 0 16px; font-size: 14px; }
                 .success { color: #2e7d32; font-weight: bold; margin: 8px 0; }
+                .button { display: block; margin-top: 16px; padding: 12px; border-radius: 4px; background: #6a1b9a; color: white; text-align: center; text-decoration: none; }
               </style>
             </head>
             <body>

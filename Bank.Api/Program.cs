@@ -18,6 +18,13 @@ builder.Services.AddSingleton<ICardSecurityService, CardSecurityService>();
 builder.Services.AddScoped<IPaymentRequestService, PaymentRequestService>();
 builder.Services.AddScoped<ICardPaymentService, CardPaymentService>();
 
+// Client for sending payment results to the PSP over HTTPS.
+builder.Services.AddHttpClient<IPspNotifier, PspNotifier>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Psp:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

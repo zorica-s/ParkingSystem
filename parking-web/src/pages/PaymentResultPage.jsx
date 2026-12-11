@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { apiRequest } from '../api'
+
+// SUCCESS_URL, FAILED_URL and ERROR_URL of the parking system.
+// The PSP sends the user here after paying, with ?orderId=<MERCHANT_ORDER_ID>.
+// This page only shows the result. The session is activated by the PSP's server-to-server call,
+// not by opening this page.
+export default function PaymentResultPage({ result }) {
+  const [searchParams] = useSearchParams()
+  const merchantOrderId = searchParams.get('orderId')
+  const [order, setOrder] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let tries = 0
+    let timer
+
+    async function load() {
+      try {
+        const loaded = await apiRequest('/orders/by-merchant-order/' + merchantOrderId)
+        setOrder(loaded)
+        // The status may arrive a moment later: ask again a few times while it is still PENDING.
+        if (loaded.status === 'PENDING' && tries < 5) {
+          tries++
+          timer = setTimeout(load, 2000)
+        }
+      } catch (err) {
+        setError(err.message)
+      }
+    }
+
+    if (merchantOrderId) load()
+    return () => clearTimeout(timer)
+  }, [merchantOrderId])
+
+  if (error) {
+    return <div className="card"><p className="error">{error}</p></div>
+  }
+  if (!order) {
+    return <div className="card"><p>Loading...</p></div>
+  }
+
+  return (
+    <div className="card">
+      {order.status === 'PAID' && (
+        <>
+          <h1>Payment successful</h1>
+          <p>
+            Parking for <b>{order.plateNumber}</b> in <b>{order.zoneName}</b> is active
+            {order.parkingEndTime && <> until <b>{formatTime(order.parkingEndTime)}</b></>}.
+          </p>
+          <p className="muted">Paid {order.amount} {order.currency}</p>
+          <Link className="button" to="/parking">My parking</Link>
+        </>
+      )}
+
+      {order.status === 'FAILED' && (
+        <>
+          <h1>Payment failed</h1>
+          <p>The payment was not successful, so the parking was not started.</p>
+          <Link className="button" to="/start">Try again</Link>
+        </>
+      )}
+
+      {order.status === 'PENDING' && (
+        <>
+          <h1>{result === 'error' ? 'Something went wrong' : 'Payment is being confirmed'}</h1>
+          <p>We don't have the final payment status yet. Please check My parking in a few minutes.</p>
+          <Link className="button" to="/parking">My parking</Link>
+        </>
+      )}
+    </div>
+  )
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}

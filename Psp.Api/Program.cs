@@ -20,6 +20,13 @@ builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 // Services
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
+builder.Services.AddScoped<IPaymentResultService, PaymentResultService>();
+
+// Client for sending the payment status to the clients (their StatusUrl).
+builder.Services.AddHttpClient<IClientNotifier, ClientNotifier>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 // Client for calling the bank over HTTPS.
 builder.Services.AddHttpClient<IBankClient, BankClient>(client =>

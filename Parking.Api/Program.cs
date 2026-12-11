@@ -25,6 +25,8 @@ builder.Services.AddScoped<IVehicleService, VehicleService>();
 builder.Services.AddScoped<IZoneService, ZoneService>();
 builder.Services.AddScoped<IPriceService, PriceService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IPaymentStatusService, PaymentStatusService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 
 // Client for calling the PSP over HTTPS.
 builder.Services.AddHttpClient<IPspClient, PspClient>(client =>

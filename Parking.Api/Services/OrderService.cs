@@ -81,6 +81,8 @@ public class OrderService : IOrderService
             return (null, ruleError);
         }
 
+        // Sessions whose end time has passed are set to EXPIRED first, so they don't block a new parking.
+        await sessionRepository.ExpireEndedSessionsAsync();
         if (await sessionRepository.HasActiveSessionAsync(vehicle.Id))
         {
             return (null, "This vehicle already has an active parking.");
@@ -118,6 +120,16 @@ public class OrderService : IOrderService
         return ToResponse(order);
     }
 
+    public async Task<OrderResponse?> GetByMerchantOrderIdAsync(Guid userId, Guid merchantOrderId)
+    {
+        var order = await orderRepository.GetByMerchantOrderIdAsync(merchantOrderId);
+        if (order == null || order.UserId != userId)
+        {
+            return null;
+        }
+        return ToResponse(order);
+    }
+
     private static OrderResponse ToResponse(ParkingOrder order)
     {
         return new OrderResponse
@@ -130,7 +142,8 @@ public class OrderService : IOrderService
             Minutes = order.Minutes,
             Amount = order.Amount,
             Currency = order.Currency,
-            CreatedAt = order.CreatedAt
+            CreatedAt = order.CreatedAt,
+            ParkingEndTime = order.Session?.EndTime
         };
     }
 }

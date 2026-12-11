@@ -134,6 +134,17 @@ button.small {
   font-size: 14px;
 }
 
+a.button {
+  display: block;
+  margin-top: 16px;
+  padding: 10px;
+  border-radius: 4px;
+  background: #1f4e79;
+  color: white;
+  text-align: center;
+  text-decoration: none;
+}
+
 .muted {
   color: #666;
 }

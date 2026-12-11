@@ -25,4 +25,7 @@ public class OrderResponse
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "";
     public DateTime CreatedAt { get; set; }
+
+    // Set when the order is paid and the parking session is active.
+    public DateTime? ParkingEndTime { get; set; }
 }

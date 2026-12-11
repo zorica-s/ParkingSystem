@@ -25,6 +25,11 @@ public class TransactionRepository : ITransactionRepository
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
+    public Task<PaymentTransaction?> GetByPaymentIdAsync(Guid paymentId)
+    {
+        return db.Transactions.Include(t => t.Client).FirstOrDefaultAsync(t => t.PaymentId == paymentId);
+    }
+
     public async Task AddAsync(PaymentTransaction transaction)
     {
         db.Transactions.Add(transaction);

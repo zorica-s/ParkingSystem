@@ -39,6 +39,18 @@ public class OrdersController : ControllerBase
         return Ok(new StartPaymentResponse { CheckoutUrl = checkoutUrl! });
     }
 
+    // The PSP returns the user to SUCCESS_URL / FAILED_URL with the MERCHANT_ORDER_ID.
+    [HttpGet("by-merchant-order/{merchantOrderId}")]
+    public async Task<ActionResult<OrderResponse>> GetByMerchantOrderId(Guid merchantOrderId)
+    {
+        var order = await orderService.GetByMerchantOrderIdAsync(this.GetUserId(), merchantOrderId);
+        if (order == null)
+        {
+            return NotFound("Order not found.");
+        }
+        return Ok(order);
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<OrderResponse>> Get(Guid id)
     {

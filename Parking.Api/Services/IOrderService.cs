@@ -10,6 +10,9 @@ public interface IOrderService
     // Starts the payment: returns the PSP checkout link, or an error message.
     Task<(string? CheckoutUrl, string? Error)> StartPaymentAsync(Guid userId, Guid orderId);
 
+    // Used by the payment result page: the PSP sends the user back with MERCHANT_ORDER_ID.
+    Task<OrderResponse?> GetByMerchantOrderIdAsync(Guid userId, Guid merchantOrderId);
+
     // Returns null if the order doesn't exist or belongs to another user.
     Task<OrderResponse?> GetAsync(Guid userId, Guid orderId);
 }
