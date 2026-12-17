@@ -22,6 +22,7 @@ public class BankClient : IBankClient
         public string PaymentUrl { get; set; } = "";
     }
 
+    // This sends requests to the bank (Table 2 of the specification) and returns the payment URL for the PSP to redirect the user to.
     public async Task<(Guid PaymentId, string PaymentUrl)?> CreatePaymentAsync(
         PaymentTransaction transaction, string bankMerchantId, string type)
     {

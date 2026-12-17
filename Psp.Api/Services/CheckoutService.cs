@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Psp.Api.Entities;
+using Psp.Api.Plugins;
 using Psp.Api.Repositories;
 
 namespace Psp.Api.Services;
@@ -8,16 +9,16 @@ public class CheckoutService : ICheckoutService
 {
     private readonly ITransactionRepository transactionRepository;
     private readonly IAuditLogRepository auditLogRepository;
-    private readonly IBankClient bankClient;
+    private readonly IEnumerable<IPaymentPlugin> plugins;
 
     public CheckoutService(
         ITransactionRepository transactionRepository,
         IAuditLogRepository auditLogRepository,
-        IBankClient bankClient)
+        IEnumerable<IPaymentPlugin> plugins)
     {
         this.transactionRepository = transactionRepository;
         this.auditLogRepository = auditLogRepository;
-        this.bankClient = bankClient;
+        this.plugins = plugins;
     }
 
     public async Task<CheckoutView?> GetAsync(Guid transactionId)
@@ -70,9 +71,11 @@ public class CheckoutService : ICheckoutService
             return (null, "This payment method is not available.");
         }
 
-        if (method.Code == "QR")
+        // The plug-in that handles this payment method (registered in Program.cs).
+        var plugin = plugins.FirstOrDefault(p => p.Code == method.Code);
+        if (plugin == null)
         {
-            return (null, "QR payment is not available yet.");
+            return (null, "This payment method is not available yet.");
         }
 
         // STAN and PSP_TIMESTAMP identify the payment between the PSP and the bank (Table 2).
@@ -85,7 +88,7 @@ public class CheckoutService : ICheckoutService
         await auditLogRepository.AddAsync("TRANSACTION_PENDING",
             $"Transaction {transaction.Id}, method {method.Code}, STAN {transaction.Stan}");
 
-        var bankPayment = await bankClient.CreatePaymentAsync(transaction, transaction.Client.BankMerchantId, method.Code);
+        var bankPayment = await plugin.StartAsync(transaction);
         if (bankPayment == null)
         {
             // Technical error: the user goes to the client's ERROR_URL, the transaction stays PENDING.

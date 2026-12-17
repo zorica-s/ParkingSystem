@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Psp.Api.Data;
+using Psp.Api.Plugins;
 using Psp.Api.Repositories;
 using Psp.Api.Services;
 
@@ -21,6 +22,9 @@ builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<IPaymentResultService, PaymentResultService>();
+
+// Payment methods as plug-ins. A new method = a new class + a row in the PaymentMethods table.
+builder.Services.AddScoped<IPaymentPlugin, CardPlugin>();
 
 // Client for sending the payment status to the clients (their StatusUrl).
 builder.Services.AddHttpClient<IClientNotifier, ClientNotifier>(client =>
