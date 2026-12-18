@@ -25,6 +25,10 @@ builder.Services.AddScoped<IPaymentResultService, PaymentResultService>();
 
 // Payment methods as plug-ins. A new method = a new class + a row in the PaymentMethods table.
 builder.Services.AddScoped<IPaymentPlugin, CardPlugin>();
+builder.Services.AddScoped<IPaymentPlugin, QrPlugin>();
+
+// Background job that asks the bank for the final status of PENDING transactions (QR payment).
+builder.Services.AddHostedService<StatusCheckJob>();
 
 // Client for sending the payment status to the clients (their StatusUrl).
 builder.Services.AddHttpClient<IClientNotifier, ClientNotifier>(client =>

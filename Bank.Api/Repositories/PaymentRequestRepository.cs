@@ -15,7 +15,16 @@ public class PaymentRequestRepository : IPaymentRequestRepository
 
     public Task<PaymentRequest?> GetByIdAsync(Guid paymentId)
     {
-        return db.PaymentRequests.Include(p => p.Merchant).FirstOrDefaultAsync(p => p.PaymentId == paymentId);
+        return db.PaymentRequests
+            .Include(p => p.Merchant).ThenInclude(m => m!.Account)
+            .FirstOrDefaultAsync(p => p.PaymentId == paymentId);
+    }
+
+    public Task<PaymentRequest?> GetByQrReferenceAsync(string reference)
+    {
+        return db.PaymentRequests
+            .Include(p => p.Merchant).ThenInclude(m => m!.Account)
+            .FirstOrDefaultAsync(p => p.QrReference == reference);
     }
 
     public Task<PaymentRequest?> GetByStanAsync(Guid merchantId, string stan, DateTime pspTimestamp)
@@ -45,7 +54,8 @@ public class PaymentRequestRepository : IPaymentRequestRepository
         // One UPDATE that checks and reserves at the same time:
         //   UPDATE Accounts SET Reserved = Reserved + @amount WHERE Id = @id AND Balance - Reserved >= @amount
         // Two payments from the same account at the same time can't both pass (special case 8).
-        var amount = payment.Amount;
+        // QR payment is always in RSD (converted amount).
+        var amount = payment.Type == PaymentType.QR ? payment.AmountRsd!.Value : payment.Amount;
         var reserved = await db.Accounts
             .Where(a => a.Id == payerAccountId && a.Balance - a.Reserved >= amount)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Reserved, a => a.Reserved + amount));

@@ -13,6 +13,16 @@ public class CreatePaymentRequest
     [Required] public string Type { get; set; } = "CARD";
 }
 
+// Status of a payment, for the PSP's status check (same data as the result the bank sends to the PSP).
+public class PaymentStatusResponse
+{
+    public Guid PaymentId { get; set; }
+    public string Stan { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string? GlobalTransactionId { get; set; }
+    public DateTime? AcquirerTimestamp { get; set; }
+}
+
 public class CreatePaymentResponse
 {
     public Guid PaymentId { get; set; }

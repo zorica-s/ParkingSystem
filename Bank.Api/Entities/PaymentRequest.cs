@@ -13,6 +13,14 @@ public class PaymentRequest
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "";
     public PaymentType Type { get; set; }
+
+    // QR payment only: IPS works only in RSD, so the amount is converted with the exchange rate
+    // when the payment is created (ExchangeRate = 1 for RSD).
+    public decimal? AmountRsd { get; set; }
+    public decimal? ExchangeRate { get; set; }
+
+    // QR payment only: payment reference in the QR code (RO field), used by the mobile app to find the payment.
+    public string? QrReference { get; set; }
     public DateTime ExpiresAt { get; set; }
     public bool Used { get; set; }
     public PaymentStatus Status { get; set; }

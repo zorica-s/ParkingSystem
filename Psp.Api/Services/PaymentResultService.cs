@@ -10,17 +10,20 @@ public class PaymentResultService : IPaymentResultService
     private readonly ITransactionRepository transactionRepository;
     private readonly IAuditLogRepository auditLogRepository;
     private readonly IClientNotifier clientNotifier;
+    private readonly IBankClient bankClient;
     private readonly IConfiguration config;
 
     public PaymentResultService(
         ITransactionRepository transactionRepository,
         IAuditLogRepository auditLogRepository,
         IClientNotifier clientNotifier,
+        IBankClient bankClient,
         IConfiguration config)
     {
         this.transactionRepository = transactionRepository;
         this.auditLogRepository = auditLogRepository;
         this.clientNotifier = clientNotifier;
+        this.bankClient = bankClient;
         this.config = config;
     }
 
@@ -38,13 +41,41 @@ public class PaymentResultService : IPaymentResultService
             return BankResultStatus.NotFound;
         }
 
+        await SaveResultAsync(transaction, request);
+        return BankResultStatus.Handled;
+    }
+
+    public async Task CheckPendingAsync()
+    {
+        foreach (var transaction in await transactionRepository.GetPendingWithPaymentAsync(50))
+        {
+            var result = await bankClient.GetStatusAsync(transaction.PaymentId!.Value);
+
+            // CREATED = the user hasn't paid yet, null = the bank is not reachable: try again next time.
+            if (result == null || result.Status == "CREATED" || result.Stan != transaction.Stan)
+            {
+                continue;
+            }
+
+            await SaveResultAsync(transaction, result);
+        }
+    }
+
+    // Saves the bank's result and sends the status to the client. Used by the bank's message and by the status check.
+    private async Task SaveResultAsync(PaymentTransaction transaction, BankResultRequest request)
+    {
         // A final status is not changed again (the same result sent twice does nothing).
         if (transaction.Status != TransactionStatus.PENDING)
         {
-            return BankResultStatus.Handled;
+            return;
         }
 
-        transaction.Status = request.Status == "SUCCESS" ? TransactionStatus.SUCCESS : TransactionStatus.FAILED;
+        transaction.Status = request.Status switch
+        {
+            "SUCCESS" => TransactionStatus.SUCCESS,
+            "EXPIRED" => TransactionStatus.EXPIRED,
+            _ => TransactionStatus.FAILED
+        };
         transaction.GlobalTransactionId = request.GlobalTransactionId;
         transaction.AcquirerTimestamp = request.AcquirerTimestamp;
         await transactionRepository.SaveAsync();
@@ -57,8 +88,6 @@ public class PaymentResultService : IPaymentResultService
         {
             await auditLogRepository.AddAsync("STATUS_NOT_DELIVERED", $"Transaction {transaction.Id}");
         }
-
-        return BankResultStatus.Handled;
     }
 
     public async Task<string?> GetReturnUrlAsync(Guid paymentId)

@@ -1,3 +1,34 @@
 @host = https://localhost:7176
 
-### Example requests are added here in the next steps.
+### Bank mobile app (QR payment) - the same requests the mobile app sends.
+### 1. Login (test users: marko / Marko123!, jelena / Jelena123!, petar / Petar123!)
+# @name login
+POST {{host}}/api/mobile/login
+Content-Type: application/json
+
+{
+  "username": "marko",
+  "password": "Marko123!"
+}
+
+### 2. Logged-in user's account
+GET {{host}}/api/mobile/account
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 3. Check a QR code: paste the text from "QR code text" on the bank QR page
+POST {{host}}/api/mobile/qr/check
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "qrText": "PASTE QR CODE TEXT HERE"
+}
+
+### 4. Pay the QR code from the logged-in user's account
+POST {{host}}/api/mobile/qr/pay
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "qrText": "PASTE QR CODE TEXT HERE"
+}

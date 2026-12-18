@@ -4,8 +4,11 @@ namespace Bank.Api.Repositories;
 
 public interface IPaymentRequestRepository
 {
-    // Also loads the merchant.
+    // Also loads the merchant and its account.
     Task<PaymentRequest?> GetByIdAsync(Guid paymentId);
+
+    // QR payment: finds the payment by the reference from the QR code. Also loads the merchant and its account.
+    Task<PaymentRequest?> GetByQrReferenceAsync(string reference);
 
     Task<PaymentRequest?> GetByStanAsync(Guid merchantId, string stan, DateTime pspTimestamp);
 

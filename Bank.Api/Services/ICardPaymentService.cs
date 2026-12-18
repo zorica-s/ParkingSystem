@@ -6,6 +6,14 @@ public class PaymentPageView
     public string MerchantName { get; set; } = "";
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Status { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+
+    // QR payment only: amount in RSD, exchange rate and the text of the IPS QR code.
+    public decimal? AmountRsd { get; set; }
+    public decimal? ExchangeRate { get; set; }
+    public string? QrText { get; set; }
 
     // Null if the form can be shown, otherwise the reason why the link can't be used.
     public string? ClosedMessage { get; set; }

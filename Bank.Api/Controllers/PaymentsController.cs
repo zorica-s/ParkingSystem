@@ -23,8 +23,21 @@ public class PaymentsController : ControllerBase
         var response = await paymentRequestService.CreateAsync(apiKey ?? "", request);
         if (response == null)
         {
-            return Unauthorized("Wrong merchant id or API key.");
+            return Unauthorized("Wrong merchant id or API key, or the amount can't be converted to RSD.");
         }
         return Ok(response);
+    }
+
+    // Called by the PSP to check the final status of a payment (e.g. QR payment, or the result didn't arrive).
+    [HttpGet("{paymentId}/status")]
+    public async Task<ActionResult<PaymentStatusResponse>> GetStatus(
+        Guid paymentId, [FromHeader(Name = "X-Api-Key")] string? apiKey)
+    {
+        var status = await paymentRequestService.GetStatusAsync(apiKey ?? "", paymentId);
+        if (status == null)
+        {
+            return NotFound();
+        }
+        return Ok(status);
     }
 }

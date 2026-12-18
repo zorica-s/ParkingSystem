@@ -1,5 +1,6 @@
 using System.Net;
 using Bank.Api.Services;
+using QRCoder;
 
 namespace Bank.Api.Pages;
 
@@ -47,6 +48,30 @@ public static class PaymentPage
               {errorHtml}
               <button type="submit">Pay {view.Amount:0.00} {WebUtility.HtmlEncode(view.Currency)}</button>
             </form>
+            """);
+    }
+
+    // QR payment: the IPS QR code that the user scans with the bank mobile app.
+    // The page reloads every 3 seconds to see if the payment was made.
+    public static string Qr(PaymentPageView view)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(view.QrText!, QRCodeGenerator.ECCLevel.M, forceUtf8: true);
+        var png = Convert.ToBase64String(new PngByteQRCode(data).GetGraphic(6));
+
+        // IPS works only in RSD, so a different currency is shown with the exchange rate.
+        var conversion = view.Currency == "RSD" ? "" : $"""
+            <p class="muted">= {view.AmountRsd:0.00} RSD (exchange rate {view.ExchangeRate:0.0000})</p>
+            """;
+
+        return Layout($"""
+            <meta http-equiv="refresh" content="3">
+            {Header(view)}
+            {conversion}
+            <img class="qr" src="data:image/png;base64,{png}" alt="IPS QR code">
+            <p>Scan the QR code with the bank mobile app and confirm the payment.</p>
+            <p class="muted">Valid until {view.ExpiresAt.ToLocalTime():HH:mm}. This page refreshes by itself.</p>
+            <details><summary class="muted">QR code text</summary><code>{WebUtility.HtmlEncode(view.QrText)}</code></details>
             """);
     }
 
@@ -100,6 +125,8 @@ public static class PaymentPage
                 button { width: 100%; padding: 12px; border: none; border-radius: 4px; background: #6a1b9a; color: white; font-size: 16px; cursor: pointer; }
                 .error { color: #c62828; margin: 8px 0 16px; font-size: 14px; }
                 .success { color: #2e7d32; font-weight: bold; margin: 8px 0; }
+                .qr { display: block; width: 260px; height: 260px; margin: 8px auto 16px; }
+                code { display: block; margin-top: 6px; font-size: 12px; word-break: break-all; }
                 .button { display: block; margin-top: 16px; padding: 12px; border-radius: 4px; background: #6a1b9a; color: white; text-align: center; text-decoration: none; }
               </style>
             </head>

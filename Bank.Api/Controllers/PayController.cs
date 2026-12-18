@@ -25,11 +25,28 @@ public class PayController : Controller
         {
             return Html(PaymentPage.Message(null, "Payment not found.", false));
         }
+        if (view.Type == "QR")
+        {
+            return ShowQr(view);
+        }
         if (view.ClosedMessage != null)
         {
             return Html(PaymentPage.Message(view, view.ClosedMessage, false, ReturnUrl(id)));
         }
         return Html(PaymentPage.Form(view));
+    }
+
+    // QR payment: the page shows the QR code and reloads itself every few seconds.
+    // When the payment is made in the mobile app, it shows the result and goes back to the shop.
+    private ContentResult ShowQr(PaymentPageView view)
+    {
+        return view.Status switch
+        {
+            "SUCCESS" => Html(PaymentPage.Message(view, "Payment successful.", true, ReturnUrl(view.PaymentId))),
+            "FAILED" => Html(PaymentPage.Message(view, "Payment failed.", false, ReturnUrl(view.PaymentId))),
+            _ when view.ClosedMessage != null => Html(PaymentPage.Message(view, view.ClosedMessage, false, ReturnUrl(view.PaymentId))),
+            _ => Html(PaymentPage.Qr(view))
+        };
     }
 
     [HttpPost("{id}")]

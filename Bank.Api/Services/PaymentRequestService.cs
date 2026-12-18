@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Bank.Api.Dtos;
 using Bank.Api.Entities;
 using Bank.Api.Repositories;
@@ -9,15 +10,18 @@ public class PaymentRequestService : IPaymentRequestService
 {
     private readonly IMerchantRepository merchantRepository;
     private readonly IPaymentRequestRepository paymentRequestRepository;
+    private readonly IExchangeRateService exchangeRateService;
     private readonly IConfiguration config;
 
     public PaymentRequestService(
         IMerchantRepository merchantRepository,
         IPaymentRequestRepository paymentRequestRepository,
+        IExchangeRateService exchangeRateService,
         IConfiguration config)
     {
         this.merchantRepository = merchantRepository;
         this.paymentRequestRepository = paymentRequestRepository;
+        this.exchangeRateService = exchangeRateService;
         this.config = config;
     }
 
@@ -53,8 +57,49 @@ public class PaymentRequestService : IPaymentRequestService
             ExpiresAt = DateTime.UtcNow.AddMinutes(10)
         };
 
+        if (payment.Type == PaymentType.QR)
+        {
+            // IPS supports only RSD: the amount is converted with today's exchange rate.
+            var rate = await exchangeRateService.GetRsdRateAsync(payment.Currency);
+            if (rate == null)
+            {
+                return null;
+            }
+
+            payment.ExchangeRate = rate;
+            payment.AmountRsd = Math.Round(payment.Amount * rate.Value, 2);
+
+            // Random 20-digit reference (RO field of the QR code).
+            payment.QrReference = string.Concat(Enumerable.Range(0, 20).Select(_ => RandomNumberGenerator.GetInt32(10)));
+        }
+
         await paymentRequestRepository.AddAsync(payment);
         return ToResponse(payment);
+    }
+
+    public async Task<PaymentStatusResponse?> GetStatusAsync(string apiKey, Guid paymentId)
+    {
+        var payment = await paymentRequestRepository.GetByIdAsync(paymentId);
+        if (payment == null || !ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
+        {
+            return null;
+        }
+
+        // A payment that was not paid within 10 minutes becomes EXPIRED, so the PSP gets a final status.
+        if (payment.Status == PaymentStatus.CREATED && !payment.Used && payment.ExpiresAt < DateTime.UtcNow)
+        {
+            payment.Status = PaymentStatus.EXPIRED;
+            await paymentRequestRepository.SaveAsync();
+        }
+
+        return new PaymentStatusResponse
+        {
+            PaymentId = payment.PaymentId,
+            Stan = payment.Stan,
+            Status = payment.Status.ToString(),
+            GlobalTransactionId = payment.GlobalTransactionId,
+            AcquirerTimestamp = payment.AcquirerTimestamp
+        };
     }
 
     private CreatePaymentResponse ToResponse(PaymentRequest payment)

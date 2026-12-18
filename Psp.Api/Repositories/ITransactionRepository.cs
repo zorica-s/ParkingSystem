@@ -12,6 +12,9 @@ public interface ITransactionRepository
     // Finds the transaction by the bank's PAYMENT_ID. Also loads the client.
     Task<PaymentTransaction?> GetByPaymentIdAsync(Guid paymentId);
 
+    // PENDING transactions that already have a bank payment (for the status check). Also loads the client.
+    Task<List<PaymentTransaction>> GetPendingWithPaymentAsync(int max);
+
     Task AddAsync(PaymentTransaction transaction);
     Task SaveAsync();
 }

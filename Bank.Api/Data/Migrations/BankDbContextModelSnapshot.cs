@@ -157,9 +157,17 @@ namespace Bank.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("AmountRsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime2");
@@ -176,6 +184,10 @@ namespace Bank.Api.Data.Migrations
 
                     b.Property<DateTime>("PspTimestamp")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("QrReference")
+                        .HasMaxLength(25)
+                        .HasColumnType("nvarchar(25)");
 
                     b.Property<string>("Stan")
                         .IsRequired()
@@ -200,6 +212,10 @@ namespace Bank.Api.Data.Migrations
                         .HasFilter("[GlobalTransactionId] IS NOT NULL");
 
                     b.HasIndex("PayerAccountId");
+
+                    b.HasIndex("QrReference")
+                        .IsUnique()
+                        .HasFilter("[QrReference] IS NOT NULL");
 
                     b.HasIndex("MerchantId", "Stan", "PspTimestamp")
                         .IsUnique();

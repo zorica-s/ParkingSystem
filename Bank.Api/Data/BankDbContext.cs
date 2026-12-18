@@ -66,6 +66,12 @@ public class BankDbContext : DbContext
             e.Property(x => x.Type).HasConversion<string>();
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.GlobalTransactionId).HasMaxLength(100);
+            e.Property(x => x.AmountRsd).HasPrecision(18, 2);
+            e.Property(x => x.ExchangeRate).HasPrecision(18, 4);
+            e.Property(x => x.QrReference).HasMaxLength(25);
+
+            // The mobile app finds the QR payment by its reference.
+            e.HasIndex(x => x.QrReference).IsUnique().HasFilter("[QrReference] IS NOT NULL");
 
             // The PSP finds a payment by MERCHANT_ID + STAN + PSP_TIMESTAMP.
             e.HasIndex(x => new { x.MerchantId, x.Stan, x.PspTimestamp }).IsUnique();

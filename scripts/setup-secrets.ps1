@@ -41,6 +41,7 @@ foreach ($project in @($parking, $psp, $bank)) {
 
 # Keys that must not change once they exist.
 if (-not (Test-Secret $parking "Jwt:Key")) { Set-Secret $parking "Jwt:Key" (New-Key) }
+if (-not (Test-Secret $bank "Jwt:Key")) { Set-Secret $bank "Jwt:Key" (New-Key) }   # bank mobile app login
 foreach ($name in @("Bank:CardEncryptionKey", "Bank:CardHashKey", "Bank:CvvKey")) {
     if (-not (Test-Secret $bank $name)) { Set-Secret $bank $name (New-Key) }
 }

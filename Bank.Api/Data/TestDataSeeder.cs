@@ -16,13 +16,13 @@ public static class TestDataSeeder
     // Card numbers are standard test numbers that pass the Luhn check.
     private static readonly TestAccount[] Accounts =
     [
-        new("Marko Markovic", "marko", "Marko123!", "160000000000000101", "RSD", 10000,
+        new("Marko Markovic", "marko", "Marko123!", "160000000000000173", "RSD", 10000,
             [new("4111111111111111", 12, 2028), new("4000056655665556", 1, 2024)]), // second card is expired
-        new("Jelena Jovanovic", "jelena", "Jelena123!", "160000000000000202", "RSD", 100,
+        new("Jelena Jovanovic", "jelena", "Jelena123!", "160000000000000270", "RSD", 100,
             [new("5555555555554444", 12, 2028)]), // not enough money for most parkings
-        new("Petar Petrovic", "petar", "Petar123!", "160000000000000303", "EUR", 200,
+        new("Petar Petrovic", "petar", "Petar123!", "160000000000000367", "EUR", 200,
             [new("4012888888881881", 6, 2029)]),
-        new("Parking Novi Sad", "parking.merchant", "Merchant123!", "160000000000000909", "RSD", 0, []) // receives payments
+        new("Parking Novi Sad", "parking.merchant", "Merchant123!", "160000000000000949", "RSD", 0, []) // receives payments
     ];
 
     public static void Seed(BankDbContext db, ICardSecurityService cardSecurity, ILogger logger)

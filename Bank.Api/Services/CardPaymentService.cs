@@ -50,6 +50,12 @@ public class CardPaymentService : ICardPaymentService
             return new CardPaymentResult { Outcome = CardPaymentOutcome.LinkClosed, Page = view, Message = view.ClosedMessage };
         }
 
+        // A QR payment link can only be paid with the bank mobile app.
+        if (payment.Type != PaymentType.CARD)
+        {
+            return new CardPaymentResult { Outcome = CardPaymentOutcome.LinkClosed, Page = view, Message = "This payment can only be paid with a QR code." };
+        }
+
         // 1. Check the form. Wrong input is shown on the form and doesn't use the one attempt.
         var check = CardValidator.Validate(form.CardNumber, form.HolderName, form.Expiry, form.Cvv, DateTime.UtcNow);
         if (!check.IsValid)
@@ -122,13 +128,34 @@ public class CardPaymentService : ICardPaymentService
             closed = "This payment link has already been used.";
         }
 
-        return new PaymentPageView
+        var view = new PaymentPageView
         {
             PaymentId = payment.PaymentId,
             MerchantName = payment.Merchant!.Name,
             Amount = payment.Amount,
             Currency = payment.Currency,
+            Type = payment.Type.ToString(),
+            Status = payment.Status.ToString(),
+            ExpiresAt = payment.ExpiresAt,
+            AmountRsd = payment.AmountRsd,
+            ExchangeRate = payment.ExchangeRate,
             ClosedMessage = closed
         };
+
+        // QR payment: the IPS QR code with the merchant's account, name, amount in RSD and the reference.
+        if (payment.Type == PaymentType.QR)
+        {
+            view.QrText = IpsQrCode.Create(new IpsQrCode.QrData
+            {
+                AccountNumber = payment.Merchant.Account!.AccountNumber,
+                PayeeName = payment.Merchant.Name,
+                AmountRsd = payment.AmountRsd!.Value,
+                PaymentCode = "221",       // payment for goods and services
+                Purpose = "Parking",
+                Reference = payment.QrReference
+            });
+        }
+
+        return view;
     }
 }

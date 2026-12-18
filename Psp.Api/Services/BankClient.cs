@@ -1,3 +1,4 @@
+using Psp.Api.Dtos;
 using Psp.Api.Entities;
 
 namespace Psp.Api.Services;
@@ -56,6 +57,30 @@ public class BankClient : IBankClient
         catch (HttpRequestException ex)
         {
             logger.LogWarning(ex, "Bank is not reachable");
+            return null;
+        }
+    }
+
+    public async Task<BankResultRequest?> GetStatusAsync(Guid paymentId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/payments/{paymentId}/status");
+        request.Headers.Add("X-Api-Key", config["Bank:ApiKey"]);
+
+        try
+        {
+            var response = await httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Bank refused status check of payment {PaymentId}: {Status}", paymentId, response.StatusCode);
+                return null;
+            }
+            return await response.Content.ReadFromJsonAsync<BankResultRequest>();
+        }
+        catch (HttpRequestException ex)
+        {
+            // Runs every few seconds, so only a short message (no stack trace). The job tries again next time.
+            logger.LogWarning("Bank is not reachable, status check of payment {PaymentId} will be retried: {Error}",
+                paymentId, ex.Message);
             return null;
         }
     }

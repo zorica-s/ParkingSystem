@@ -30,6 +30,16 @@ public class TransactionRepository : ITransactionRepository
         return db.Transactions.Include(t => t.Client).FirstOrDefaultAsync(t => t.PaymentId == paymentId);
     }
 
+    public Task<List<PaymentTransaction>> GetPendingWithPaymentAsync(int max)
+    {
+        return db.Transactions
+            .Include(t => t.Client)
+            .Where(t => t.Status == TransactionStatus.PENDING && t.PaymentId != null)
+            .OrderBy(t => t.PspTimestamp)
+            .Take(max)
+            .ToListAsync();
+    }
+
     public async Task AddAsync(PaymentTransaction transaction)
     {
         db.Transactions.Add(transaction);
