@@ -52,6 +52,13 @@ builder.Services.AddHttpClient<IExchangeRateService, ExchangeRateService>(client
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 
+// Development only: the bank mobile app can also run in the browser (Expo web, http://localhost:8081)
+// for testing without a phone. A browser allows such calls only if the bank allows that address (CORS).
+// The app on the phone doesn't need this.
+builder.Services.AddCors(options =>
+    options.AddPolicy("MobileWeb", policy =>
+        policy.WithOrigins("http://localhost:8081").AllowAnyHeader().AllowAnyMethod()));
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -76,6 +83,10 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors("MobileWeb");
+}
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
