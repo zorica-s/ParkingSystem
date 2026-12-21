@@ -58,7 +58,7 @@ Activation: the session is activated only when Parking gets `SUCCESS` from PSP. 
 
 Status check: every minute Parking asks PSP for orders that are `PENDING` longer than a minute. If the PSP transaction is `PENDING`, PSP asks the bank. If the bank doesn't know about the request, the transaction is `FAILED`. If the transaction is still `CREATED` after 15 minutes, the user never picked a method, so PSP sets it to `EXPIRED`. This way we cover lost messages, services that were down, closed tabs, late confirmations and the final status of QR payments.
 
-Extension: only for an `ACTIVE` session, inside the zone limits, and only one extension at a time.
+Extension: only for an `ACTIVE` session, in a zone that allows it, during the charging hours, and while the session has fewer extensions than the zone maximum. The user can buy from 15 minutes up to the time that is left until the zone's maximum duration (the whole parking can't be longer than the zone maximum). Only one extension at a time: a `CREATED` extension that was never sent to the PSP is cancelled when a new one is made, a `PENDING` one blocks a new one, and a unique index in the database stops two extensions made at the same moment. Before the extension is sent to the PSP, Parking checks again that the session is still active.
 
 Extension paid after the parking expired: the session has to be `ACTIVE` when the user starts the extension. If it expires while the user is still paying, we still accept the extension if `PaidAt <= old EndTime + 10 min` (payment link lasts 10 minutes). Then the session is `ACTIVE` again and the extra time is added to the old EndTime. If not, the session stays the same and the money is refunded. All changes go to `SessionStatusHistory`.
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../api'
 
 export default function MyParkingPage() {
@@ -31,6 +31,10 @@ export default function MyParkingPage() {
           <div key={s.id} className="zone">
             <h2>{s.plateNumber} – {s.zoneName}</h2>
             <p>Until <b>{formatTime(s.endTime)}</b> ({minutesLeft(s.endTime)} min left)</p>
+            {s.extensionCount > 0 && <p className="muted">Extended {s.extensionCount} time(s)</p>}
+            {s.canExtend
+              ? <ExtendForm session={s} />
+              : <p className="muted">{s.extensionMessage}</p>}
           </div>
         ))
       )}
@@ -46,6 +50,50 @@ export default function MyParkingPage() {
           </div>
         ))
       )}
+    </div>
+  )
+}
+
+// Extension is a new order (new payment) for the same session.
+// The price shown here is only a preview: the backend calculates the real price.
+function ExtendForm({ session }) {
+  const navigate = useNavigate()
+  const [minutes, setMinutes] = useState(session.minExtensionMinutes)
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const options = []
+  for (let m = session.minExtensionMinutes; m <= session.maxExtensionMinutes; m += 15) {
+    options.push(m)
+  }
+
+  async function handleExtend() {
+    setError('')
+    setSending(true)
+    try {
+      const order = await apiRequest('/orders/extension', 'POST', { sessionId: session.id, minutes })
+      navigate('/orders/' + order.id)
+    } catch (err) {
+      setError(err.message)
+      setSending(false)
+    }
+  }
+
+  const price = Math.round(session.pricePerHour * minutes / 60 * 100) / 100
+
+  return (
+    <div>
+      <label>
+        Extend by{' '}
+        <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+          {options.map((m) => <option key={m} value={m}>{m} min</option>)}
+        </select>
+      </label>{' '}
+      <span className="muted">{price} {session.currency}</span>
+      {error && <p className="error">{error}</p>}
+      <button onClick={handleExtend} disabled={sending}>
+        {sending ? 'Please wait...' : 'Extend'}
+      </button>
     </div>
   )
 }

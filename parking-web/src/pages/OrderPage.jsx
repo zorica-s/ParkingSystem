@@ -36,10 +36,13 @@ export default function OrderPage() {
 
   return (
     <div className="card">
-      <h1>Parking order</h1>
+      <h1>{order.type === 'EXTENSION' ? 'Parking extension' : 'Parking order'}</h1>
       <p>Zone: <b>{order.zoneName}</b></p>
       <p>Vehicle: <b>{order.plateNumber}</b></p>
-      <p>Duration: <b>{order.minutes} min</b></p>
+      <p>{order.type === 'EXTENSION' ? 'Extra time' : 'Duration'}: <b>{order.minutes} min</b></p>
+      {order.type === 'EXTENSION' && order.parkingEndTime && (
+        <p className="muted">Parking currently ends at {formatTime(order.parkingEndTime)}</p>
+      )}
       <p className="price">{order.amount} {order.currency}</p>
       <p className="muted">Status: {order.status}</p>
 
@@ -51,4 +54,8 @@ export default function OrderPage() {
       )}
     </div>
   )
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }

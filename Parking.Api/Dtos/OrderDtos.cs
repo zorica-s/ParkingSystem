@@ -29,3 +29,9 @@ public class OrderResponse
     // Set when the order is paid and the parking session is active.
     public DateTime? ParkingEndTime { get; set; }
 }
+
+public class CreateExtensionRequest
+{
+    [Required] public Guid SessionId { get; set; }
+    [Required] public int Minutes { get; set; }
+}

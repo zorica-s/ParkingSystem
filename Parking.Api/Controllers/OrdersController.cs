@@ -27,6 +27,18 @@ public class OrdersController : ControllerBase
         return Ok(order);
     }
 
+    // Extension of an active parking: checks the zone rules and saves a new order linked to the session.
+    [HttpPost("extension")]
+    public async Task<ActionResult<OrderResponse>> CreateExtension(CreateExtensionRequest request)
+    {
+        var (order, error) = await orderService.CreateExtensionAsync(this.GetUserId(), request);
+        if (error != null)
+        {
+            return BadRequest(error);
+        }
+        return Ok(order);
+    }
+
     // Starts the payment in the PSP and returns the link to the PSP checkout page.
     [HttpPost("{id}/pay")]
     public async Task<ActionResult<StartPaymentResponse>> Pay(Guid id)

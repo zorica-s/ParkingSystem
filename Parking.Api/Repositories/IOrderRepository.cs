@@ -10,7 +10,14 @@ public interface IOrderRepository
     // Finds the order by the id that was sent to the PSP (MERCHANT_ORDER_ID).
     Task<ParkingOrder?> GetByMerchantOrderIdAsync(Guid merchantOrderId);
 
+    // The extension of this session that is not finished yet (CREATED or PENDING), if there is one.
+    Task<ParkingOrder?> GetOpenExtensionAsync(Guid sessionId);
+
     Task AddAsync(ParkingOrder order);
+
+    // Returns false if the database refused the order because of a unique index
+    // (e.g. another extension of the same session was saved at the same moment).
+    Task<bool> TryAddAsync(ParkingOrder order);
 
     // Saves changes made to orders that were loaded from this repository.
     Task SaveAsync();

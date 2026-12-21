@@ -7,6 +7,9 @@ public interface IOrderService
     // Returns the new order, or an error message if the order is not allowed.
     Task<(OrderResponse? Order, string? Error)> CreateAsync(Guid userId, CreateOrderRequest request);
 
+    // Extension of an active session: a new order linked to the session.
+    Task<(OrderResponse? Order, string? Error)> CreateExtensionAsync(Guid userId, CreateExtensionRequest request);
+
     // Starts the payment: returns the PSP checkout link, or an error message.
     Task<(string? CheckoutUrl, string? Error)> StartPaymentAsync(Guid userId, Guid orderId);
 

@@ -18,6 +18,20 @@ public class SessionRepository : ISessionRepository
         return db.Sessions.AnyAsync(s => s.VehicleId == vehicleId && s.Status == SessionStatus.ACTIVE);
     }
 
+    public Task<ParkingSession?> GetByIdAsync(Guid id)
+    {
+        return db.Sessions
+            .Include(s => s.Zone)
+            .Include(s => s.Vehicle)
+            .FirstOrDefaultAsync(s => s.Id == id);
+    }
+
+    public async Task AddHistoryAsync(SessionStatusHistory history)
+    {
+        db.SessionStatusHistory.Add(history);
+        await db.SaveChangesAsync();
+    }
+
     public Task<List<ParkingSession>> GetByUserAsync(Guid userId)
     {
         return db.Sessions

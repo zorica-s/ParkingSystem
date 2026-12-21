@@ -47,6 +47,15 @@ public class OrderService : IOrderService
         // The order is set to PENDING before the PSP is called (see system design 1.5).
         if (order.Status == OrderStatus.CREATED)
         {
+            // An extension is sent to the PSP only while the parking is still active.
+            if (order.Type == OrderType.EXTENSION
+                && (order.Session!.Status != SessionStatus.ACTIVE || order.Session.EndTime <= DateTime.UtcNow))
+            {
+                order.Status = OrderStatus.FAILED;
+                await orderRepository.SaveAsync();
+                return (null, "This parking has already expired, so it can't be extended. Please start a new parking.");
+            }
+
             order.Status = OrderStatus.PENDING;
             await orderRepository.SaveAsync();
         }
@@ -107,6 +116,67 @@ public class OrderService : IOrderService
 
         order.Zone = zone;
         order.Vehicle = vehicle;
+        return (ToResponse(order), null);
+    }
+
+    // Extension = a new order (new payment) linked to the existing session
+    public async Task<(OrderResponse? Order, string? Error)> CreateExtensionAsync(Guid userId, CreateExtensionRequest request)
+    {
+        // Sessions whose end time has passed are set to EXPIRED first, so an ended parking can't be extended.
+        await sessionRepository.ExpireEndedSessionsAsync();
+
+        var session = await sessionRepository.GetByIdAsync(request.SessionId);
+        if (session == null || session.UserId != userId)
+        {
+            return (null, "Parking not found.");
+        }
+
+        var ruleError = priceService.CheckExtensionRules(session.Zone!, session, request.Minutes, DateTime.Now);
+        if (ruleError != null)
+        {
+            return (null, ruleError);
+        }
+
+        // Only one extension at a time (special case 6).
+        var openExtension = await orderRepository.GetOpenExtensionAsync(session.Id);
+        if (openExtension != null)
+        {
+            if (openExtension.Status == OrderStatus.PENDING)
+            {
+                return (null, "An extension of this parking is already being paid. Please wait for its result.");
+            }
+
+            // CREATED = the user never clicked Pay, so the PSP doesn't know about it: it is cancelled.
+            openExtension.Status = OrderStatus.FAILED;
+            await orderRepository.SaveAsync();
+        }
+
+        var order = new ParkingOrder
+        {
+            Id = Guid.NewGuid(),
+            MerchantOrderId = Guid.NewGuid(),
+            UserId = userId,
+            ZoneId = session.ZoneId,
+            VehicleId = session.VehicleId,
+            SessionId = session.Id,
+            Type = OrderType.EXTENSION,
+            Minutes = request.Minutes,
+            Amount = priceService.CalculatePrice(session.Zone!, request.Minutes),
+            Currency = session.Zone!.Currency,
+            Status = OrderStatus.CREATED,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        // Two requests at the same moment can both pass the check above.
+        // The unique index (one open extension per session) lets only one of them be saved.
+        if (!await orderRepository.TryAddAsync(order))
+        {
+            return (null, "An extension of this parking is already in progress.");
+        }
+
+        order.Zone = session.Zone;
+        order.Vehicle = session.Vehicle;
+        order.Session = session;
         return (ToResponse(order), null);
     }
 

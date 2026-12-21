@@ -41,13 +41,16 @@ export default function PaymentResultPage({ result }) {
     return <div className="card"><p>Loading...</p></div>
   }
 
+  const isExtension = order.type === 'EXTENSION'
+
   return (
     <div className="card">
       {order.status === 'PAID' && (
         <>
           <h1>Payment successful</h1>
           <p>
-            Parking for <b>{order.plateNumber}</b> in <b>{order.zoneName}</b> is active
+            Parking for <b>{order.plateNumber}</b> in <b>{order.zoneName}</b> is
+            {isExtension ? ` extended by ${order.minutes} min` : ' active'}
             {order.parkingEndTime && <> until <b>{formatTime(order.parkingEndTime)}</b></>}.
           </p>
           <p className="muted">Paid {order.amount} {order.currency}</p>
@@ -58,8 +61,17 @@ export default function PaymentResultPage({ result }) {
       {order.status === 'FAILED' && (
         <>
           <h1>Payment failed</h1>
-          <p>The payment was not successful, so the parking was not started.</p>
-          <Link className="button" to="/start">Try again</Link>
+          {isExtension ? (
+            <>
+              <p>The payment was not successful, so the parking was not extended. Your paid time stays the same.</p>
+              <Link className="button" to="/parking">My parking</Link>
+            </>
+          ) : (
+            <>
+              <p>The payment was not successful, so the parking was not started.</p>
+              <Link className="button" to="/start">Try again</Link>
+            </>
+          )}
         </>
       )}
 
