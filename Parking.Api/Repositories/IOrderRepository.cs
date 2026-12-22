@@ -13,6 +13,9 @@ public interface IOrderRepository
     // The extension of this session that is not finished yet (CREATED or PENDING), if there is one.
     Task<ParkingOrder?> GetOpenExtensionAsync(Guid sessionId);
 
+    // PENDING orders whose payment was started before the given time (for the status check).
+    Task<List<ParkingOrder>> GetPendingAsync(DateTime startedBefore, int max);
+
     Task AddAsync(ParkingOrder order);
 
     // Returns false if the database refused the order because of a unique index

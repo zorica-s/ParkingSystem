@@ -12,6 +12,8 @@ Parking doesn't depend only on the status message from PSP. When an order is `PE
 
 ![3.2](images/3.2.png)
 
+PSP asks the bank for its `PENDING` transactions in its own job (every 15 seconds), so when Parking asks, PSP returns the status that it already has.
+
 If PSP is not reachable, the order stays `PENDING` and it is checked again after a minute. Orders that are already `PAID`, `FAILED` or `REFUNDED` are not changed, so if the same status comes twice nothing happens. `EXPIRED` is treated the same as `FAILED`.
 
 ## 3.3 QR payment

@@ -25,6 +25,10 @@ public class ParkingOrder
     public DateTime? PaidAt { get; set; }
     public DateTime CreatedAt { get; set; }
 
+    // Last click on Pay. The status check asks the PSP only a while after it,
+    // so it doesn't ask while the transaction is just being created.
+    public DateTime? PaymentStartedAt { get; set; }
+
     public AppUser? User { get; set; }
     public Zone? Zone { get; set; }
     public Vehicle? Vehicle { get; set; }

@@ -33,6 +33,7 @@ builder.Services.AddScoped<IExpiryNotificationService, ExpiryNotificationService
 
 // Background job: expires ended sessions and sends the expiry e-mails.
 builder.Services.AddHostedService<SessionExpiryJob>();
+builder.Services.AddHostedService<PaymentCheckJob>();
 
 // Client for calling the PSP over HTTPS.
 builder.Services.AddHttpClient<IPspClient, PspClient>(client =>

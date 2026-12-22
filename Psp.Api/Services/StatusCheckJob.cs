@@ -26,7 +26,9 @@ public class StatusCheckJob : BackgroundService
             {
                 // Services and the DbContext are scoped, so a new scope is made for every run.
                 using var scope = scopeFactory.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<IPaymentResultService>().CheckPendingAsync();
+                var paymentResultService = scope.ServiceProvider.GetRequiredService<IPaymentResultService>();
+                await paymentResultService.CheckPendingAsync();
+                await paymentResultService.CloseAbandonedAsync();
             }
             catch (Exception ex)
             {

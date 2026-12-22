@@ -9,6 +9,7 @@ public interface IBankClient
     // or null if the bank couldn't be reached or refused the request.
     Task<(Guid PaymentId, string PaymentUrl)?> CreatePaymentAsync(PaymentTransaction transaction, string bankMerchantId, string type);
 
-    // Asks the bank for the status of a payment. Null if the bank couldn't be reached.
+    // Asks the bank for the status of a payment. NOT_FOUND if the bank doesn't know the payment,
+    // null if the bank couldn't be reached.
     Task<BankResultRequest?> GetStatusAsync(Guid paymentId);
 }

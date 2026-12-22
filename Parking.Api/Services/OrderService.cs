@@ -71,6 +71,7 @@ public class OrderService : IOrderService
         }
 
         // The order is set to PENDING before the PSP is called (see system design 1.5).
+        order.PaymentStartedAt = DateTime.UtcNow;
         if (order.Status == OrderStatus.CREATED)
         {
             // An extension is sent to the PSP only while the parking is still active.
@@ -83,15 +84,16 @@ public class OrderService : IOrderService
             }
 
             order.Status = OrderStatus.PENDING;
-            if (!await orderRepository.TrySaveAsync())
+        }
+
+        if (!await orderRepository.TrySaveAsync())
+        {
+            // Another request changed the order at the same moment. After a double click it is
+            // already PENDING and we continue, otherwise it was cancelled or finished.
+            order = (await orderRepository.GetByIdAsync(orderId))!;
+            if (order.Status != OrderStatus.PENDING)
             {
-                // Another request changed the order at the same moment. After a double click it is
-                // already PENDING and we continue, otherwise it was cancelled.
-                order = (await orderRepository.GetByIdAsync(orderId))!;
-                if (order.Status != OrderStatus.PENDING)
-                {
-                    return (null, "This order is already finished.");
-                }
+                return (null, "This order is already finished.");
             }
         }
 

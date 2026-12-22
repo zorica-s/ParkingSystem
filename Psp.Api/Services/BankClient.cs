@@ -1,3 +1,4 @@
+using System.Net;
 using Psp.Api.Dtos;
 using Psp.Api.Entities;
 
@@ -69,6 +70,10 @@ public class BankClient : IBankClient
         try
         {
             var response = await httpClient.SendAsync(request);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return new BankResultRequest { PaymentId = paymentId, Status = "NOT_FOUND" };
+            }
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Bank refused status check of payment {PaymentId}: {Status}", paymentId, response.StatusCode);

@@ -32,6 +32,17 @@ public class OrderRepository : IOrderRepository
             && (o.Status == OrderStatus.CREATED || o.Status == OrderStatus.PENDING));
     }
 
+    public Task<List<ParkingOrder>> GetPendingAsync(DateTime startedBefore, int max)
+    {
+        return db.Orders
+            .AsNoTracking()
+            .Where(o => o.Status == OrderStatus.PENDING
+                && (o.PaymentStartedAt == null || o.PaymentStartedAt < startedBefore))
+            .OrderBy(o => o.PaymentStartedAt)
+            .Take(max)
+            .ToListAsync();
+    }
+
     public async Task AddAsync(ParkingOrder order)
     {
         db.Orders.Add(order);

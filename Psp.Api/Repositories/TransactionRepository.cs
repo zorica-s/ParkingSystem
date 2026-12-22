@@ -41,6 +41,17 @@ public class TransactionRepository : ITransactionRepository
             .ToListAsync();
     }
 
+    public Task<List<PaymentTransaction>> GetAbandonedAsync(DateTime createdBefore, DateTime pendingBefore, int max)
+    {
+        return db.Transactions
+            .Include(t => t.Client)
+            .Where(t => (t.Status == TransactionStatus.CREATED && t.CreatedAt < createdBefore)
+                || (t.Status == TransactionStatus.PENDING && t.PaymentId == null && t.PspTimestamp < pendingBefore))
+            .OrderBy(t => t.CreatedAt)
+            .Take(max)
+            .ToListAsync();
+    }
+
     public async Task<bool> TryAddAsync(PaymentTransaction transaction)
     {
         db.Transactions.Add(transaction);

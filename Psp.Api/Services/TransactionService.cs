@@ -66,6 +66,31 @@ public class TransactionService : ITransactionService
         return (CreateTransactionStatus.Created, ToResponse(transaction));
     }
 
+    public async Task<(TransactionStatusResult Result, TransactionStatusResponse? Response)> GetStatusAsync(
+        string apiKey, string merchantId, Guid merchantOrderId)
+    {
+        var client = await clientRepository.GetByMerchantIdAsync(merchantId);
+        if (client == null || !ApiKeyHasher.Matches(apiKey, client.ApiKeyHash))
+        {
+            return (TransactionStatusResult.Unauthorized, null);
+        }
+
+        // Only the client's own orders can be found.
+        var transaction = await transactionRepository.GetByOrderAsync(client.Id, merchantOrderId);
+        if (transaction == null)
+        {
+            return (TransactionStatusResult.NotFound, null);
+        }
+
+        return (TransactionStatusResult.Found, new TransactionStatusResponse
+        {
+            MerchantOrderId = transaction.MerchantOrderId,
+            Status = transaction.Status.ToString(),
+            GlobalTransactionId = transaction.GlobalTransactionId,
+            AcquirerTimestamp = transaction.AcquirerTimestamp
+        });
+    }
+
     private (CreateTransactionStatus Status, CreateTransactionResponse? Response) UseExisting(
         PaymentTransaction existing, CreateTransactionRequest request)
     {

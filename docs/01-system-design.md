@@ -56,7 +56,7 @@ Starting payment: when the user clicks Pay on a new parking order, Parking check
 
 Activation: the session is activated only when Parking gets `SUCCESS` from PSP. SUCCESS_URL is only a page for the user, it doesn't activate anything. ERROR_URL is used when something technical goes wrong, and then the order stays `PENDING` until the status check finds the real status.
 
-Status check: every minute Parking asks PSP for orders that are `PENDING` longer than a minute. If the PSP transaction is `PENDING`, PSP asks the bank. If the bank doesn't know about the request, the transaction is `FAILED`. If the transaction is still `CREATED` after 15 minutes, the user never picked a method, so PSP sets it to `EXPIRED`. This way we cover lost messages, services that were down, closed tabs, late confirmations and the final status of QR payments.
+Status check: every minute Parking asks PSP for orders whose payment was started more than a minute ago (PaymentStartedAt) and that are still `PENDING`. PSP has its own job that asks the bank for `PENDING` transactions every 15 seconds. If the bank doesn't know about the payment, or it didn't return the payment link in 2 minutes, the transaction is `FAILED` (the user never got the bank page, so nothing was paid). A wrong API key gives 401 and not 404, so it can't look like a payment that doesn't exist. If the transaction is still `CREATED` after 15 minutes, the user never picked a method, so PSP sets it to `EXPIRED`. This way we cover lost messages, services that were down, closed tabs, late confirmations and the final status of QR payments.
 
 Extension: only for an `ACTIVE` session, in a zone that allows it, during the charging hours, and while the session has fewer extensions than the zone maximum. The user can buy from 15 minutes up to the time that is left until the zone's maximum duration (the whole parking can't be longer than the zone maximum). Only one extension at a time: a `CREATED` extension that was never sent to the PSP is cancelled when a new one is made, a `PENDING` one blocks a new one, and a unique index in the database stops two extensions made at the same moment. Before the extension is sent to the PSP, Parking checks again that the session is still active.
 
@@ -104,7 +104,7 @@ Here are only the calls between the services. Endpoints for the user (login, veh
 | From - To | Call | What it does |
 |---|---|---|
 | Parking - PSP | `POST /api/transactions` | create transaction, returns checkout link |
-| Parking - PSP | `GET /api/transactions/{merchantOrderId}` | status check |
+| Parking - PSP | `GET /api/transactions/{merchantOrderId}/status` | status check |
 | Parking - PSP | `POST /api/transactions/{merchantOrderId}/refund` | refund |
 | PSP - Bank | `POST /api/payments` | create payment request, returns PAYMENT_ID and PAYMENT_URL |
 | PSP - Bank | `GET /api/payments/status` | status by MERCHANT_ID, STAN and PSP_TIMESTAMP |

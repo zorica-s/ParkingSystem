@@ -77,25 +77,32 @@ public class PaymentRequestService : IPaymentRequestService
         return ToResponse(payment);
     }
 
-    public async Task<PaymentStatusResponse?> GetStatusAsync(string apiKey, Guid paymentId)
+    public async Task<(PaymentStatusResult Result, PaymentStatusResponse? Response)> GetStatusAsync(string apiKey, Guid paymentId)
     {
         var payment = await paymentRequestRepository.GetByIdAsync(paymentId);
-        if (payment == null || !ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
+        if (payment == null)
         {
-            return null;
+            return (PaymentStatusResult.NotFound, null);
+        }
+
+        // Not the same answer as "not found": the PSP closes a payment that the bank doesn't know,
+        // so a wrong key must never look like a payment that doesn't exist.
+        if (!ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
+        {
+            return (PaymentStatusResult.Unauthorized, null);
         }
 
         // A payment that was not paid within 10 minutes becomes EXPIRED, so the PSP gets a final status.
         await paymentRequestRepository.ExpireIfNeededAsync(payment);
 
-        return new PaymentStatusResponse
+        return (PaymentStatusResult.Found, new PaymentStatusResponse
         {
             PaymentId = payment.PaymentId,
             Stan = payment.Stan,
             Status = payment.Status.ToString(),
             GlobalTransactionId = payment.GlobalTransactionId,
             AcquirerTimestamp = payment.AcquirerTimestamp
-        };
+        });
     }
 
     private CreatePaymentResponse ToResponse(PaymentRequest payment)

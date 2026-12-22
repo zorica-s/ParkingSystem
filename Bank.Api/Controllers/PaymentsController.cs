@@ -33,11 +33,13 @@ public class PaymentsController : ControllerBase
     public async Task<ActionResult<PaymentStatusResponse>> GetStatus(
         Guid paymentId, [FromHeader(Name = "X-Api-Key")] string? apiKey)
     {
-        var status = await paymentRequestService.GetStatusAsync(apiKey ?? "", paymentId);
-        if (status == null)
+        var (result, response) = await paymentRequestService.GetStatusAsync(apiKey ?? "", paymentId);
+
+        return result switch
         {
-            return NotFound();
-        }
-        return Ok(status);
+            PaymentStatusResult.Unauthorized => Unauthorized("Wrong API key."),
+            PaymentStatusResult.NotFound => NotFound("Payment not found."),
+            _ => Ok(response)
+        };
     }
 }

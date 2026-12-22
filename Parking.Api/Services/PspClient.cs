@@ -1,3 +1,5 @@
+using System.Net;
+using Parking.Api.Dtos;
 using Parking.Api.Entities;
 
 namespace Parking.Api.Services;
@@ -53,6 +55,35 @@ public class PspClient : IPspClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "PSP is not reachable");
+            return null;
+        }
+    }
+
+    public async Task<PaymentStatusRequest?> GetStatusAsync(Guid merchantOrderId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/api/transactions/{merchantOrderId}/status?merchantId={config["Psp:MerchantId"]}");
+        request.Headers.Add("X-Api-Key", config["Psp:ApiKey"]);
+
+        try
+        {
+            var response = await httpClient.SendAsync(request);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return new PaymentStatusRequest { MerchantOrderId = merchantOrderId, Status = "NOT_FOUND" };
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("PSP refused status check of order {MerchantOrderId}: {Status}", merchantOrderId, response.StatusCode);
+                return null;
+            }
+            return await response.Content.ReadFromJsonAsync<PaymentStatusRequest>();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // Runs every minute, so only a short message (no stack trace). The job tries again next time.
+            logger.LogWarning("PSP is not reachable, status check of order {MerchantOrderId} will be retried: {Error}",
+                merchantOrderId, ex.Message);
             return null;
         }
     }

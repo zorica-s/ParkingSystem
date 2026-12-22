@@ -14,6 +14,15 @@ public class CreateTransactionRequest
     [Required] public DateTime MerchantTimestamp { get; set; }
 }
 
+// Same data as the status message that the PSP sends to the client.
+public class TransactionStatusResponse
+{
+    public Guid MerchantOrderId { get; set; }
+    public string Status { get; set; } = "";
+    public string? GlobalTransactionId { get; set; }
+    public DateTime? AcquirerTimestamp { get; set; }
+}
+
 public class CreateTransactionResponse
 {
     public Guid TransactionId { get; set; }

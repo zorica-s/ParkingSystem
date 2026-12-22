@@ -7,6 +7,12 @@ namespace Psp.Api.Services;
 
 public class PaymentResultService : IPaymentResultService
 {
+    // How long the user can choose a payment method on the checkout page (system design 1.5).
+    private static readonly TimeSpan ChooseMethodTime = TimeSpan.FromMinutes(15);
+
+    // The bank is asked for the payment link with a 10 s timeout, so after 2 minutes the link will not come.
+    private static readonly TimeSpan BankLinkTime = TimeSpan.FromMinutes(2);
+
     private readonly ITransactionRepository transactionRepository;
     private readonly IAuditLogRepository auditLogRepository;
     private readonly IClientNotifier clientNotifier;
@@ -52,7 +58,13 @@ public class PaymentResultService : IPaymentResultService
             var result = await bankClient.GetStatusAsync(transaction.PaymentId!.Value);
 
             // CREATED = the user hasn't paid yet, null = the bank is not reachable: try again next time.
-            if (result == null || result.Status == "CREATED" || result.Stan != transaction.Stan)
+            if (result == null || result.Status == "CREATED")
+            {
+                continue;
+            }
+
+            // NOT_FOUND = the bank doesn't know this payment, so it can't be paid: it becomes FAILED.
+            if (result.Status != "NOT_FOUND" && result.Stan != transaction.Stan)
             {
                 continue;
             }
@@ -61,7 +73,19 @@ public class PaymentResultService : IPaymentResultService
         }
     }
 
-    // Saves the bank's result and sends the status to the client. Used by the bank's message and by the status check.
+    public async Task CloseAbandonedAsync()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var transaction in await transactionRepository.GetAbandonedAsync(now - ChooseMethodTime, now - BankLinkTime, 50))
+        {
+            // In both cases the user never got the bank page, so nothing could be paid.
+            await FinishAsync(transaction, transaction.Status == TransactionStatus.CREATED
+                ? TransactionStatus.EXPIRED
+                : TransactionStatus.FAILED);
+        }
+    }
+
+    // Saves the bank's result. Used by the bank's message and by the status check.
     private async Task SaveResultAsync(PaymentTransaction transaction, BankResultRequest request)
     {
         // A final status is not changed again (the same result sent twice does nothing).
@@ -70,14 +94,20 @@ public class PaymentResultService : IPaymentResultService
             return;
         }
 
-        transaction.Status = request.Status switch
+        transaction.GlobalTransactionId = request.GlobalTransactionId;
+        transaction.AcquirerTimestamp = request.AcquirerTimestamp;
+        await FinishAsync(transaction, request.Status switch
         {
             "SUCCESS" => TransactionStatus.SUCCESS,
             "EXPIRED" => TransactionStatus.EXPIRED,
             _ => TransactionStatus.FAILED
-        };
-        transaction.GlobalTransactionId = request.GlobalTransactionId;
-        transaction.AcquirerTimestamp = request.AcquirerTimestamp;
+        });
+    }
+
+    // Saves the final status and sends it to the client.
+    private async Task FinishAsync(PaymentTransaction transaction, TransactionStatus status)
+    {
+        transaction.Status = status;
 
         // The bank's message and the status check can come at the same moment: only the first one is saved,
         // and only that one sends the status to the client.
@@ -90,6 +120,7 @@ public class PaymentResultService : IPaymentResultService
             $"Transaction {transaction.Id}, STAN {transaction.Stan}, GLOBAL_TRANSACTION_ID {transaction.GlobalTransactionId}");
 
         // Send the status to the client (Parking activates the session on SUCCESS).
+        // If it doesn't arrive, the client asks for it (GET api/transactions/{merchantOrderId}/status).
         var delivered = await clientNotifier.SendStatusAsync(transaction);
         if (!delivered)
         {

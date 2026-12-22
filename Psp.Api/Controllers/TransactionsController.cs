@@ -29,4 +29,19 @@ public class TransactionsController : ControllerBase
             _ => Ok(response)
         };
     }
+
+    // Called by the client to check the status of its order (e.g. the PSP's message didn't arrive).
+    [HttpGet("{merchantOrderId}/status")]
+    public async Task<ActionResult<TransactionStatusResponse>> GetStatus(
+        Guid merchantOrderId, [FromQuery] string merchantId, [FromHeader(Name = "X-Api-Key")] string? apiKey)
+    {
+        var (result, response) = await transactionService.GetStatusAsync(apiKey ?? "", merchantId, merchantOrderId);
+
+        return result switch
+        {
+            TransactionStatusResult.Unauthorized => Unauthorized("Wrong merchant id or API key."),
+            TransactionStatusResult.NotFound => NotFound("Transaction not found."),
+            _ => Ok(response)
+        };
+    }
 }

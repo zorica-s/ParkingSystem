@@ -16,15 +16,21 @@ public class PaymentStatusService : IPaymentStatusService
 
     private readonly IOrderRepository orderRepository;
     private readonly ISessionRepository sessionRepository;
+    private readonly IPspClient pspClient;
+    private readonly IConfiguration config;
     private readonly ILogger<PaymentStatusService> logger;
 
     public PaymentStatusService(
         IOrderRepository orderRepository,
         ISessionRepository sessionRepository,
+        IPspClient pspClient,
+        IConfiguration config,
         ILogger<PaymentStatusService> logger)
     {
         this.orderRepository = orderRepository;
         this.sessionRepository = sessionRepository;
+        this.pspClient = pspClient;
+        this.config = config;
         this.logger = logger;
     }
 
@@ -44,6 +50,27 @@ public class PaymentStatusService : IPaymentStatusService
         throw new InvalidOperationException($"Status of order {request.MerchantOrderId} was not saved after {MaxAttempts} attempts.");
     }
 
+    public async Task CheckPendingAsync()
+    {
+        // The PSP's message normally arrives in a few seconds, so only older payments are checked.
+        var startedBefore = DateTime.UtcNow.AddSeconds(-config.GetValue("PaymentCheck:AfterSeconds", 60));
+
+        foreach (var order in await orderRepository.GetPendingAsync(startedBefore, 50))
+        {
+            var status = await pspClient.GetStatusAsync(order.MerchantOrderId);
+
+            // null = the PSP is not reachable, CREATED / PENDING = not finished yet: try again next time.
+            if (status == null || status.Status is "CREATED" or "PENDING")
+            {
+                continue;
+            }
+
+            // The same code as for the PSP's message. NOT_FOUND = the payment never started, the order becomes FAILED.
+            logger.LogInformation("Status check: order {OrderId} is {Status} in the PSP", order.Id, status.Status);
+            await HandleAsync(status);
+        }
+    }
+
     // Returns null if the changes were not saved because of another request at the same moment.
     private async Task<PaymentStatusResult?> TryHandleAsync(PaymentStatusRequest request)
     {
@@ -61,6 +88,10 @@ public class PaymentStatusService : IPaymentStatusService
         // so the same status sent twice does nothing the second time.
         if (order.Status != OrderStatus.PENDING)
         {
+            if (order.Status == OrderStatus.FAILED && request.Status == "SUCCESS")
+            {
+                logger.LogWarning("Order {OrderId} is paid, refund needed: the order was already FAILED", order.Id);
+            }
             return PaymentStatusResult.Handled;
         }
 
