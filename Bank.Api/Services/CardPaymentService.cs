@@ -31,7 +31,7 @@ public class CardPaymentService : ICardPaymentService
             return null;
         }
 
-        await ExpireIfNeededAsync(payment);
+        await paymentRequestRepository.ExpireIfNeededAsync(payment);
         return ToView(payment);
     }
 
@@ -43,7 +43,7 @@ public class CardPaymentService : ICardPaymentService
             return new CardPaymentResult { Outcome = CardPaymentOutcome.NotFound };
         }
 
-        await ExpireIfNeededAsync(payment);
+        await paymentRequestRepository.ExpireIfNeededAsync(payment);
         var view = ToView(payment);
         if (view.ClosedMessage != null)
         {
@@ -104,16 +104,6 @@ public class CardPaymentService : ICardPaymentService
         await paymentRequestRepository.SaveAsync();
         await pspNotifier.SendResultAsync(payment);
         return new CardPaymentResult { Outcome = CardPaymentOutcome.Failed, Page = view, Message = message };
-    }
-
-    // A link that was not used within 10 minutes becomes EXPIRED.
-    private async Task ExpireIfNeededAsync(PaymentRequest payment)
-    {
-        if (payment.Status == PaymentStatus.CREATED && !payment.Used && payment.ExpiresAt < DateTime.UtcNow)
-        {
-            payment.Status = PaymentStatus.EXPIRED;
-            await paymentRequestRepository.SaveAsync();
-        }
     }
 
     private static PaymentPageView ToView(PaymentRequest payment)

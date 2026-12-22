@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Psp.Api.Data;
 using Psp.Api.Entities;
@@ -40,14 +41,41 @@ public class TransactionRepository : ITransactionRepository
             .ToListAsync();
     }
 
-    public async Task AddAsync(PaymentTransaction transaction)
+    public async Task<bool> TryAddAsync(PaymentTransaction transaction)
     {
         db.Transactions.Add(transaction);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            db.Entry(transaction).State = EntityState.Detached;
+            return false;
+        }
     }
 
     public Task SaveAsync()
     {
         return db.SaveChangesAsync();
+    }
+
+    public async Task<bool> TrySaveAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // Forget the refused changes, so the next SaveChanges doesn't try them again.
+            foreach (var entry in ex.Entries)
+            {
+                entry.State = EntityState.Detached;
+            }
+            return false;
+        }
     }
 }

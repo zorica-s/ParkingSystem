@@ -15,6 +15,11 @@ public interface ITransactionRepository
     // PENDING transactions that already have a bank payment (for the status check). Also loads the client.
     Task<List<PaymentTransaction>> GetPendingWithPaymentAsync(int max);
 
-    Task AddAsync(PaymentTransaction transaction);
+    // Returns false if a transaction for the same order was saved at the same moment (unique index).
+    Task<bool> TryAddAsync(PaymentTransaction transaction);
+
     Task SaveAsync();
+
+    // Returns false (and saves nothing) if another request changed the transaction's status in the meantime.
+    Task<bool> TrySaveAsync();
 }

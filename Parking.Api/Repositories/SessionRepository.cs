@@ -26,10 +26,40 @@ public class SessionRepository : ISessionRepository
             .FirstOrDefaultAsync(s => s.Id == id);
     }
 
-    public async Task AddHistoryAsync(SessionStatusHistory history)
+    public Task<List<ParkingSession>> GetToNotifyAsync(DateTime now, int max)
+    {
+        return db.Sessions
+            .Include(s => s.User)
+            .Include(s => s.Zone)
+            .Include(s => s.Vehicle)
+            .Where(s => s.Status == SessionStatus.ACTIVE && !s.NotificationSent && s.NotifyAt <= now && s.EndTime > now)
+            .OrderBy(s => s.NotifyAt)
+            .Take(max)
+            .ToListAsync();
+    }
+
+    public Task MarkNotificationSentAsync(Guid sessionId, DateTime endTime)
+    {
+        return db.Sessions
+            .Where(s => s.Id == sessionId && s.EndTime == endTime)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.NotificationSent, true));
+    }
+
+    public Task MoveNotificationsAsync(Guid userId, int minutesBefore)
+    {
+        return db.Sessions
+            .Where(s => s.UserId == userId && s.Status == SessionStatus.ACTIVE && !s.NotificationSent)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.NotifyAt, s => s.EndTime.AddMinutes(-minutesBefore)));
+    }
+
+    public void Add(ParkingSession session)
+    {
+        db.Sessions.Add(session);
+    }
+
+    public void AddHistory(SessionStatusHistory history)
     {
         db.SessionStatusHistory.Add(history);
-        await db.SaveChangesAsync();
     }
 
     public Task<List<ParkingSession>> GetByUserAsync(Guid userId)
@@ -42,33 +72,38 @@ public class SessionRepository : ISessionRepository
             .ToListAsync();
     }
 
-    public async Task AddAsync(ParkingSession session, SessionStatusHistory history)
-    {
-        db.Sessions.Add(session);
-        db.SessionStatusHistory.Add(history);
-        await db.SaveChangesAsync();
-    }
-
     public async Task ExpireEndedSessionsAsync()
     {
         var now = DateTime.UtcNow;
-        var ended = await db.Sessions
+        var endedIds = await db.Sessions
             .Where(s => s.Status == SessionStatus.ACTIVE && s.EndTime <= now)
+            .Select(s => s.Id)
             .ToListAsync();
 
-        foreach (var session in ended)
+        foreach (var id in endedIds)
         {
-            session.Status = SessionStatus.EXPIRED;
+            using var transaction = await db.Database.BeginTransactionAsync();
+
+            // The condition is checked again in the UPDATE, so a session that was extended or expired
+            // by another request in the meantime is not changed.
+            var updated = await db.Sessions
+                .Where(s => s.Id == id && s.Status == SessionStatus.ACTIVE && s.EndTime <= now)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SessionStatus.EXPIRED));
+            if (updated == 0)
+            {
+                continue;
+            }
+
             db.SessionStatusHistory.Add(new SessionStatusHistory
             {
-                SessionId = session.Id,
+                SessionId = id,
                 OldStatus = SessionStatus.ACTIVE.ToString(),
                 NewStatus = SessionStatus.EXPIRED.ToString(),
                 Note = "End time passed",
                 CreatedAt = now
             });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
         }
-
-        await db.SaveChangesAsync();
     }
 }

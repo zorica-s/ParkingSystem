@@ -58,7 +58,9 @@ public class PspDbContext : DbContext
         {
             e.ToTable("PaymentTransactions");
             e.Property(x => x.Amount).HasPrecision(18, 2);
-            e.Property(x => x.Status).HasConversion<string>();
+            // Concurrency token: UPDATE ... WHERE Id = @id AND Status = @oldStatus,
+            // so two requests can't both change the same status.
+            e.Property(x => x.Status).HasConversion<string>().IsConcurrencyToken();
 
             // The same order can't create two transactions (e.g. double click on Pay).
             e.HasIndex(x => new { x.ClientId, x.MerchantOrderId }).IsUnique();

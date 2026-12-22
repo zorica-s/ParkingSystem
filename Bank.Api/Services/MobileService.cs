@@ -137,11 +137,7 @@ public class MobileService : IMobileService
         }
 
         // A payment that was not paid within 10 minutes becomes EXPIRED.
-        if (payment.Status == PaymentStatus.CREATED && !payment.Used && payment.ExpiresAt < DateTime.UtcNow)
-        {
-            payment.Status = PaymentStatus.EXPIRED;
-            await paymentRequestRepository.SaveAsync();
-        }
+        await paymentRequestRepository.ExpireIfNeededAsync(payment);
 
         if (payment.Status == PaymentStatus.EXPIRED)
         {

@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Parking.Api.Data;
 using Parking.Api.Entities;
@@ -53,9 +54,27 @@ public class OrderRepository : IOrderRepository
         }
     }
 
-    public Task SaveAsync()
+    public async Task<bool> TrySaveAsync()
     {
-        return db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex) when (IsConflict(ex))
+        {
+            // Forget everything that was loaded, so the caller gets fresh data from the database.
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    // The status was changed by another request, or a unique index refused the row (2601, 2627),
+    // e.g. a second active session of the same vehicle.
+    private static bool IsConflict(DbUpdateException ex)
+    {
+        return ex is DbUpdateConcurrencyException
+            || ex.InnerException is SqlException { Number: 2601 or 2627 };
     }
 
     private IQueryable<ParkingOrder> WithDetails()

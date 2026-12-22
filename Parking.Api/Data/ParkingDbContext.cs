@@ -57,7 +57,10 @@ public class ParkingDbContext : DbContext
         {
             e.ToTable("ParkingOrders");
             e.Property(x => x.Type).HasConversion<string>();
-            e.Property(x => x.Status).HasConversion<string>();
+
+            // Concurrency token: UPDATE ... WHERE Id = @id AND Status = @oldStatus,
+            // so two requests can't both change the same status.
+            e.Property(x => x.Status).HasConversion<string>().IsConcurrencyToken();
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasIndex(x => x.MerchantOrderId).IsUnique();
 
@@ -75,7 +78,7 @@ public class ParkingDbContext : DbContext
         modelBuilder.Entity<ParkingSession>(e =>
         {
             e.ToTable("ParkingSessions");
-            e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.Status).HasConversion<string>().IsConcurrencyToken();
 
             // A vehicle can have only one active session.
             e.HasIndex(x => x.VehicleId)

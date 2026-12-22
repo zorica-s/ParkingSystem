@@ -64,7 +64,13 @@ Extension paid after the parking expired: the session has to be `ACTIVE` when th
 
 Refund: if the payment went through but the session can't be activated or extended, Parking asks PSP for a refund and the bank releases the reserved money.
 
-Expiry and notifications: a background job runs every 30 seconds. It sets sessions with passed EndTime to `EXPIRED` and sends notifications for sessions that reached NotifyAt (`EndTime - NotifyMinutesBefore`, default 5 min). The notification is an e-mail with the vehicle, zone, end time and a link for extension. NotificationSent is set only if the e-mail was sent, otherwise the job tries again next time. NotifyAt is calculated again after an extension.
+Expiry and notifications: a background job runs every 30 seconds. It sets sessions with passed EndTime to `EXPIRED` and sends notifications for sessions that reached NotifyAt (`EndTime - NotifyMinutesBefore`, default 5 min). The notification is an e-mail with the vehicle, zone, end time and a link for extension. NotificationSent is set only if the e-mail was sent, otherwise the job tries again next time. NotifyAt is calculated again after an extension (and NotificationSent goes back to false), and when the user changes the notification time on the Settings page (1-60 min). In development the e-mails are saved as `.eml` files in `Parking.Api/emails` (Email:PickupDirectory), for a real mail server Email:SmtpHost is set instead.
+
+Two requests at the same moment: the bank's message and the status check can process the same payment together. The first save wins and the second one changes nothing:
+
+- PSP transaction, parking order and parking session: `Status` is a concurrency token (`UPDATE ... WHERE Id = @id AND Status = @oldStatus`). In PSP the request that lost stops and doesn't notify the client. In Parking it loads the data again (up to 3 times), and usually finds the order already `PAID`. The order, session and history are saved in one transaction.
+- Bank payment and session expiry: one `UPDATE` with a condition, so expiry can't overwrite a payment that is being paid or a session that was just extended.
+- Pay clicked twice at the same moment: the unique index in PSP allows one transaction per order, and both requests get the same checkout link.
 
 ## 1.6 Special cases
 

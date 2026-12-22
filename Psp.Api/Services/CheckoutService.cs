@@ -84,7 +84,11 @@ public class CheckoutService : ICheckoutService
         transaction.Stan = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         transaction.PspTimestamp = DateTime.UtcNow;
         transaction.Status = TransactionStatus.PENDING;
-        await transactionRepository.SaveAsync();
+        if (!await transactionRepository.TrySaveAsync())
+        {
+            // A double click: the other request already started the payment.
+            return (null, "This payment has already been started.");
+        }
         await auditLogRepository.AddAsync("TRANSACTION_PENDING",
             $"Transaction {transaction.Id}, method {method.Code}, STAN {transaction.Stan}");
 

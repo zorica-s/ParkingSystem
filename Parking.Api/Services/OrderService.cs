@@ -52,12 +52,21 @@ public class OrderService : IOrderService
                 && (order.Session!.Status != SessionStatus.ACTIVE || order.Session.EndTime <= DateTime.UtcNow))
             {
                 order.Status = OrderStatus.FAILED;
-                await orderRepository.SaveAsync();
+                await orderRepository.TrySaveAsync();
                 return (null, "This parking has already expired, so it can't be extended. Please start a new parking.");
             }
 
             order.Status = OrderStatus.PENDING;
-            await orderRepository.SaveAsync();
+            if (!await orderRepository.TrySaveAsync())
+            {
+                // Another request changed the order at the same moment. After a double click it is
+                // already PENDING and we continue, otherwise it was cancelled.
+                order = (await orderRepository.GetByIdAsync(orderId))!;
+                if (order.Status != OrderStatus.PENDING)
+                {
+                    return (null, "This order is already finished.");
+                }
+            }
         }
 
         var checkoutUrl = await pspClient.CreateTransactionAsync(order);
@@ -148,7 +157,11 @@ public class OrderService : IOrderService
 
             // CREATED = the user never clicked Pay, so the PSP doesn't know about it: it is cancelled.
             openExtension.Status = OrderStatus.FAILED;
-            await orderRepository.SaveAsync();
+            if (!await orderRepository.TrySaveAsync())
+            {
+                // The user clicked Pay on it at the same moment, so it must not be cancelled.
+                return (null, "An extension of this parking is already being paid. Please wait for its result.");
+            }
         }
 
         var order = new ParkingOrder

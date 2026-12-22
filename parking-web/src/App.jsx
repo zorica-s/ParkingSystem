@@ -6,6 +6,7 @@ import MyParkingPage from './pages/MyParkingPage'
 import OrderPage from './pages/OrderPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 import RegisterPage from './pages/RegisterPage'
+import SettingsPage from './pages/SettingsPage'
 import StartParkingPage from './pages/StartParkingPage'
 import VehiclesPage from './pages/VehiclesPage'
 import ZonesPage from './pages/ZonesPage'
@@ -29,6 +30,7 @@ function Header() {
             <Link to="/parking">My parking</Link>
             <Link to="/zones">Zones</Link>
             <Link to="/vehicles">My vehicles</Link>
+            <Link to="/settings">Settings</Link>
           </nav>
         )}
       </span>
@@ -57,6 +59,7 @@ export default function App() {
             <Route path="/payment/success" element={<RequireLogin><PaymentResultPage result="success" /></RequireLogin>} />
             <Route path="/payment/failed" element={<RequireLogin><PaymentResultPage result="failed" /></RequireLogin>} />
             <Route path="/payment/error" element={<RequireLogin><PaymentResultPage result="error" /></RequireLogin>} />
+            <Route path="/settings" element={<RequireLogin><SettingsPage /></RequireLogin>} />
             <Route path="/zones" element={<RequireLogin><ZonesPage /></RequireLogin>} />
             <Route path="/vehicles" element={<RequireLogin><VehiclesPage /></RequireLogin>} />
             <Route path="*" element={<Navigate to="/" />} />

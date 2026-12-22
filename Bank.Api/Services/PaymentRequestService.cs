@@ -86,11 +86,7 @@ public class PaymentRequestService : IPaymentRequestService
         }
 
         // A payment that was not paid within 10 minutes becomes EXPIRED, so the PSP gets a final status.
-        if (payment.Status == PaymentStatus.CREATED && !payment.Used && payment.ExpiresAt < DateTime.UtcNow)
-        {
-            payment.Status = PaymentStatus.EXPIRED;
-            await paymentRequestRepository.SaveAsync();
-        }
+        await paymentRequestRepository.ExpireIfNeededAsync(payment);
 
         return new PaymentStatusResponse
         {

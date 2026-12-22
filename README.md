@@ -74,6 +74,19 @@ The phone can't call `localhost` of the computer, and the development HTTPS cert
 
 Test users: `marko` / `Marko123!` (10 000 RSD), `jelena` / `Jelena123!` (100 RSD), `petar` / `Petar123!` (EUR account, can't pay with IPS QR).
 
+## Expiry e-mails
+
+Parking.Api sends an e-mail before the parking ends (default 5 minutes, the user can change it on the Settings page).
+A background job checks every 30 seconds.
+
+In development no mail server is needed: e-mails are saved as `.eml` files in `Parking.Api/emails`
+(open them with Outlook or Mail). To use a real SMTP server, set `Email:PickupDirectory` to empty,
+set `Email:SmtpHost`, `Email:SmtpPort` and `Email:User` in `appsettings.json`, and keep the password in user secrets:
+
+```powershell
+dotnet user-secrets set "Email:Password" "<password>" --project Parking.Api
+```
+
 ## Test cards
 
 Bank.Api creates test accounts and cards the first time it starts. The CVV is not stored, it is calculated from the card and a secret key, so the CVVs are written to the Bank.Api console when it starts.

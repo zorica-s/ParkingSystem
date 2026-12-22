@@ -19,6 +19,7 @@ public interface IOrderRepository
     // (e.g. another extension of the same session was saved at the same moment).
     Task<bool> TryAddAsync(ParkingOrder order);
 
-    // Saves changes made to orders that were loaded from this repository.
-    Task SaveAsync();
+    // Saves all changes (order, session, history) together. Returns false and saves nothing if another
+    // request changed the same data in the meantime; the data must then be loaded again.
+    Task<bool> TrySaveAsync();
 }

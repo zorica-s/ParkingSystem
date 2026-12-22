@@ -39,10 +39,23 @@ public class PaymentRequestRepository : IPaymentRequestRepository
         await db.SaveChangesAsync();
     }
 
+    public async Task ExpireIfNeededAsync(PaymentRequest payment)
+    {
+        if (payment.Status != PaymentStatus.CREATED || payment.Used || payment.ExpiresAt >= DateTime.UtcNow)
+        {
+            return;
+        }
+
+        await db.PaymentRequests
+            .Where(p => p.PaymentId == payment.PaymentId && p.Status == PaymentStatus.CREATED && !p.Used)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.EXPIRED));
+        await db.Entry(payment).ReloadAsync();
+    }
+
     public async Task<bool> TryMarkUsedAsync(Guid paymentId)
     {
         var updated = await db.PaymentRequests
-            .Where(p => p.PaymentId == paymentId && !p.Used)
+            .Where(p => p.PaymentId == paymentId && !p.Used && p.Status == PaymentStatus.CREATED)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Used, true));
         return updated == 1;
     }

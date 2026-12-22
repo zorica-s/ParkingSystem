@@ -38,12 +38,7 @@ public class TransactionService : ITransactionService
         var existing = await transactionRepository.GetByOrderAsync(client.Id, request.MerchantOrderId);
         if (existing != null)
         {
-            // The amount of an order can't change (special case 1).
-            if (existing.Amount != request.Amount || existing.Currency != request.Currency)
-            {
-                return (CreateTransactionStatus.AmountChanged, null);
-            }
-            return (CreateTransactionStatus.Created, ToResponse(existing));
+            return UseExisting(existing, request);
         }
 
         var transaction = new PaymentTransaction
@@ -58,11 +53,28 @@ public class TransactionService : ITransactionService
             CreatedAt = DateTime.UtcNow
         };
 
-        await transactionRepository.AddAsync(transaction);
+        if (!await transactionRepository.TryAddAsync(transaction))
+        {
+            // A double click: the other request saved the transaction a moment earlier, so it is returned.
+            existing = await transactionRepository.GetByOrderAsync(client.Id, request.MerchantOrderId);
+            return UseExisting(existing!, request);
+        }
+
         await auditLogRepository.AddAsync("TRANSACTION_CREATED",
             $"Transaction {transaction.Id}, client {client.MerchantId}, order {request.MerchantOrderId}, {request.Amount} {request.Currency}");
 
         return (CreateTransactionStatus.Created, ToResponse(transaction));
+    }
+
+    private (CreateTransactionStatus Status, CreateTransactionResponse? Response) UseExisting(
+        PaymentTransaction existing, CreateTransactionRequest request)
+    {
+        // The amount of an order can't change (special case 1).
+        if (existing.Amount != request.Amount || existing.Currency != request.Currency)
+        {
+            return (CreateTransactionStatus.AmountChanged, null);
+        }
+        return (CreateTransactionStatus.Created, ToResponse(existing));
     }
 
     private CreateTransactionResponse ToResponse(PaymentTransaction transaction)

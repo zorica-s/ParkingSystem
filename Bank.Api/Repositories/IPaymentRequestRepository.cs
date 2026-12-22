@@ -14,6 +14,10 @@ public interface IPaymentRequestRepository
 
     Task AddAsync(PaymentRequest request);
 
+    // A payment that was not paid within 10 minutes becomes EXPIRED. The payment is also refreshed from the database.
+    // One update with a condition, so it can't overwrite a payment that is being paid at that moment.
+    Task ExpireIfNeededAsync(PaymentRequest payment);
+
     // Marks the payment link as used. Returns false if it was already used
     // (one update in the database, so two clicks at the same time can't both pass).
     Task<bool> TryMarkUsedAsync(Guid paymentId);

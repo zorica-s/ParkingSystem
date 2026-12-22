@@ -6,21 +6,31 @@ namespace Parking.Api.Repositories;
 
 public class UserRepository : IUserRepository
 {
-    private readonly ParkingDbContext _db;
+    private readonly ParkingDbContext db;
 
     public UserRepository(ParkingDbContext db)
     {
-        _db = db;
+        this.db = db;
     }
 
     public Task<AppUser?> GetByEmailAsync(string email)
     {
-        return _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        return db.Users.FirstOrDefaultAsync(u => u.Email == email);
+    }
+
+    public Task<AppUser?> GetByIdAsync(Guid id)
+    {
+        return db.Users.FirstOrDefaultAsync(u => u.Id == id);
     }
 
     public async Task AddAsync(AppUser user)
     {
-        _db.Users.Add(user);
-        await _db.SaveChangesAsync();
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+    }
+
+    public Task SaveAsync()
+    {
+        return db.SaveChangesAsync();
     }
 }

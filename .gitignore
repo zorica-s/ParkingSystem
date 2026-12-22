@@ -58,3 +58,6 @@ nunit-*.xml
 
 # Visual Studio
 .vs/
+
+# Expiry e-mails saved in development (Email:PickupDirectory)
+Parking.Api/emails/

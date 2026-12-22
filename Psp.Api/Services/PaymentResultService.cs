@@ -78,7 +78,14 @@ public class PaymentResultService : IPaymentResultService
         };
         transaction.GlobalTransactionId = request.GlobalTransactionId;
         transaction.AcquirerTimestamp = request.AcquirerTimestamp;
-        await transactionRepository.SaveAsync();
+
+        // The bank's message and the status check can come at the same moment: only the first one is saved,
+        // and only that one sends the status to the client.
+        if (!await transactionRepository.TrySaveAsync())
+        {
+            return;
+        }
+
         await auditLogRepository.AddAsync($"TRANSACTION_{transaction.Status}",
             $"Transaction {transaction.Id}, STAN {transaction.Stan}, GLOBAL_TRANSACTION_ID {transaction.GlobalTransactionId}");
 
