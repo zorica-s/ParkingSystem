@@ -44,6 +44,32 @@ public class OrderService : IOrderService
             return (null, "This order is already finished.");
         }
 
+        // The order may have been made earlier, so the rules are checked again before the payment:
+        // a vehicle can have only one active parking, and the second payment would be for nothing.
+        if (order.Type == OrderType.INITIAL)
+        {
+            await sessionRepository.ExpireEndedSessionsAsync();
+            var startError = await sessionRepository.HasActiveSessionAsync(order.VehicleId)
+                ? "This vehicle already has an active parking."
+                : null;
+
+            // A PENDING order is not cancelled here, because its payment may already be in progress.
+            if (order.Status == OrderStatus.CREATED)
+            {
+                startError ??= priceService.CheckZoneRules(order.Zone!, order.Minutes, DateTime.Now);
+                if (startError != null)
+                {
+                    order.Status = OrderStatus.FAILED;
+                    await orderRepository.TrySaveAsync();
+                }
+            }
+
+            if (startError != null)
+            {
+                return (null, startError);
+            }
+        }
+
         // The order is set to PENDING before the PSP is called (see system design 1.5).
         if (order.Status == OrderStatus.CREATED)
         {

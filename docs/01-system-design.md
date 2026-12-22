@@ -52,7 +52,7 @@ Zone has min and max duration, charging hours, price per hour, currency, and if 
 
 The price is calculated on the backend and saved on the order, and it doesn't change after that. For card payment the same amount goes to PSP and to the bank form. For QR payment the bank converts the amount to RSD with its exchange rate.
 
-Starting payment: Parking first sets the order to `PENDING` and then calls PSP to create the transaction. If the user clicks Pay again, Parking sends the same MerchantOrderId and PSP returns the transaction it already has, so no second transaction is made. If PSP never created the transaction (status check gets "not found"), the order is set to `FAILED`.
+Starting payment: when the user clicks Pay on a new parking order, Parking checks again that the vehicle has no active session and that the zone is in its charging hours, because the order may have been made earlier. If not, a `CREATED` order is set to `FAILED` and PSP is not called. A `PENDING` order is only refused, because its payment may already be in progress. Then Parking first sets the order to `PENDING` and then calls PSP to create the transaction. If the user clicks Pay again, Parking sends the same MerchantOrderId and PSP returns the transaction it already has, so no second transaction is made. If PSP never created the transaction (status check gets "not found"), the order is set to `FAILED`.
 
 Activation: the session is activated only when Parking gets `SUCCESS` from PSP. SUCCESS_URL is only a page for the user, it doesn't activate anything. ERROR_URL is used when something technical goes wrong, and then the order stays `PENDING` until the status check finds the real status.
 
@@ -61,6 +61,10 @@ Status check: every minute Parking asks PSP for orders that are `PENDING` longer
 Extension: only for an `ACTIVE` session, in a zone that allows it, during the charging hours, and while the session has fewer extensions than the zone maximum. The user can buy from 15 minutes up to the time that is left until the zone's maximum duration (the whole parking can't be longer than the zone maximum). Only one extension at a time: a `CREATED` extension that was never sent to the PSP is cancelled when a new one is made, a `PENDING` one blocks a new one, and a unique index in the database stops two extensions made at the same moment. Before the extension is sent to the PSP, Parking checks again that the session is still active.
 
 Extension paid after the parking expired: the session has to be `ACTIVE` when the user starts the extension. If it expires while the user is still paying, we still accept the extension if `PaidAt <= old EndTime + 10 min` (payment link lasts 10 minutes). Then the session is `ACTIVE` again and the extra time is added to the old EndTime. If not, the session stays the same and the money is refunded. All changes go to `SessionStatusHistory`.
+
+Stuck payment in the bank: if the bank stops after the link was used and before the money was reserved, no money was taken (the reservation and `SUCCESS` are saved together). Such a payment becomes `FAILED` 5 minutes after the link expires, and PSP finds it with the status check.
+
+No answer in time: if a service doesn't answer in 10 seconds, it is handled the same as when it is not reachable. The result is not known, so the status doesn't change and the status check finds it later.
 
 Refund: if the payment went through but the session can't be activated or extended, Parking asks PSP for a refund and the bank releases the reserved money.
 

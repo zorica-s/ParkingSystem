@@ -54,7 +54,7 @@ public class BankClient : IBankClient
             var result = await response.Content.ReadFromJsonAsync<CreatePaymentResponse>();
             return result == null ? null : (result.PaymentId, result.PaymentUrl);
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Bank is not reachable");
             return null;
@@ -76,7 +76,7 @@ public class BankClient : IBankClient
             }
             return await response.Content.ReadFromJsonAsync<BankResultRequest>();
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             // Runs every few seconds, so only a short message (no stack trace). The job tries again next time.
             logger.LogWarning("Bank is not reachable, status check of payment {PaymentId} will be retried: {Error}",

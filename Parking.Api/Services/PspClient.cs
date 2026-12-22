@@ -50,7 +50,7 @@ public class PspClient : IPspClient
             var result = await response.Content.ReadFromJsonAsync<CreateTransactionResponse>();
             return result?.CheckoutUrl;
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "PSP is not reachable");
             return null;

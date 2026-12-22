@@ -44,7 +44,7 @@ public class ClientNotifier : IClientNotifier
             }
             return response.IsSuccessStatusCode;
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Client {Client} is not reachable", client.MerchantId);
             return false;

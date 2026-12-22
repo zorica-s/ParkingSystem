@@ -39,9 +39,10 @@ public class PspNotifier : IPspNotifier
                 logger.LogWarning("PSP refused result of payment {PaymentId}: {Status}", payment.PaymentId, response.StatusCode);
             }
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // The PSP can ask the bank for the status later (status check, KO).
+            // No connection or no answer in time (timeout). The payment stays saved in the bank
+            // and the PSP asks for its status later (StatusCheckJob).
             logger.LogWarning(ex, "PSP is not reachable, result of payment {PaymentId} not sent", payment.PaymentId);
         }
     }

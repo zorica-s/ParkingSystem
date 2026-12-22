@@ -25,6 +25,8 @@ export default function OrderPage() {
     } catch (err) {
       setError(err.message)
       setPaying(false)
+      // The status may have changed (e.g. the order was cancelled), so the order is loaded again.
+      apiRequest('/orders/' + id).then(setOrder).catch(() => {})
     }
   }
 

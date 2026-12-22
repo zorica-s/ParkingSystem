@@ -6,6 +6,10 @@ namespace Bank.Api.Repositories;
 
 public class PaymentRequestRepository : IPaymentRequestRepository
 {
+    // A payment that was started is finished in a few seconds. If it still has no result
+    // this long after the link expired, the bank was stopped in the middle of it.
+    private static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(5);
+
     private readonly BankDbContext db;
 
     public PaymentRequestRepository(BankDbContext db)
@@ -41,14 +45,28 @@ public class PaymentRequestRepository : IPaymentRequestRepository
 
     public async Task ExpireIfNeededAsync(PaymentRequest payment)
     {
-        if (payment.Status != PaymentStatus.CREATED || payment.Used || payment.ExpiresAt >= DateTime.UtcNow)
+        var now = DateTime.UtcNow;
+        if (payment.Status != PaymentStatus.CREATED || payment.ExpiresAt >= now)
         {
             return;
         }
 
-        await db.PaymentRequests
-            .Where(p => p.PaymentId == payment.PaymentId && p.Status == PaymentStatus.CREATED && !p.Used)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.EXPIRED));
+        if (!payment.Used)
+        {
+            // Nobody tried to pay in time.
+            await db.PaymentRequests
+                .Where(p => p.PaymentId == payment.PaymentId && p.Status == PaymentStatus.CREATED && !p.Used)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.EXPIRED));
+        }
+        else if (payment.ExpiresAt < now - StuckAfter)
+        {
+            // The link was used, but the bank stopped before the result was saved. No money was taken,
+            // because the reservation and SUCCESS are saved together (ReserveAndMarkPaidAsync).
+            await db.PaymentRequests
+                .Where(p => p.PaymentId == payment.PaymentId && p.Status == PaymentStatus.CREATED && p.Used)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.FAILED));
+        }
+
         await db.Entry(payment).ReloadAsync();
     }
 

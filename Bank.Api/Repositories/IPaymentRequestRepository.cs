@@ -15,6 +15,7 @@ public interface IPaymentRequestRepository
     Task AddAsync(PaymentRequest request);
 
     // A payment that was not paid within 10 minutes becomes EXPIRED. The payment is also refreshed from the database.
+    // A payment that was started but never got a result (the bank stopped in the middle) becomes FAILED.
     // One update with a condition, so it can't overwrite a payment that is being paid at that moment.
     Task ExpireIfNeededAsync(PaymentRequest payment);
 
