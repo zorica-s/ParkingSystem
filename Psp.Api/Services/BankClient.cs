@@ -89,4 +89,25 @@ public class BankClient : IBankClient
             return null;
         }
     }
+
+    public async Task<bool> RefundAsync(Guid paymentId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/payments/{paymentId}/refund");
+        request.Headers.Add("X-Api-Key", config["Bank:ApiKey"]);
+
+        try
+        {
+            var response = await httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Bank refused refund of payment {PaymentId}: {Status}", paymentId, response.StatusCode);
+            }
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning("Bank is not reachable, payment {PaymentId} is not refunded: {Error}", paymentId, ex.Message);
+            return false;
+        }
+    }
 }

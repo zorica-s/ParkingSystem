@@ -30,7 +30,7 @@ The session has to be `ACTIVE` when the user starts the extension. If it expires
 
 ## 3.5 Refund
 
-Refund is used when the payment went through but the session couldn't be activated (3.1) or extended (3.4). The money goes back the same way it was paid.
+Refund is used when the payment went through but the session couldn't be activated (3.1) or extended (3.4). The money goes back the same way it was paid. Before the first step Parking saves the order as `REFUND_PENDING`, so if PSP or the bank is not reachable the refund is tried again every minute.
 
 ![3.5](images/3.5.png)
 

@@ -87,4 +87,27 @@ public class PspClient : IPspClient
             return null;
         }
     }
+
+    public async Task<bool> RefundAsync(Guid merchantOrderId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/api/transactions/{merchantOrderId}/refund?merchantId={config["Psp:MerchantId"]}");
+        request.Headers.Add("X-Api-Key", config["Psp:ApiKey"]);
+
+        try
+        {
+            var response = await httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("PSP didn't confirm refund of order {MerchantOrderId}: {Status}", merchantOrderId, response.StatusCode);
+            }
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning("PSP is not reachable, refund of order {MerchantOrderId} will be retried: {Error}",
+                merchantOrderId, ex.Message);
+            return false;
+        }
+    }
 }

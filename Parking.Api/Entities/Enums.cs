@@ -14,6 +14,7 @@ public enum OrderStatus
     PENDING,
     PAID,
     FAILED,
+    REFUND_PENDING,  // paid, but the parking couldn't be started or extended: the money has to be returned
     REFUNDED
 }
 

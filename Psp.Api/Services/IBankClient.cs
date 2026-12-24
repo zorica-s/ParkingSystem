@@ -12,4 +12,7 @@ public interface IBankClient
     // Asks the bank for the status of a payment. NOT_FOUND if the bank doesn't know the payment,
     // null if the bank couldn't be reached.
     Task<BankResultRequest?> GetStatusAsync(Guid paymentId);
+
+    // Asks the bank to refund the payment. False if the bank refused it or couldn't be reached.
+    Task<bool> RefundAsync(Guid paymentId);
 }

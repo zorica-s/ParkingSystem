@@ -20,4 +20,9 @@ public class QrPlugin : IPaymentPlugin
     {
         return bankClient.CreatePaymentAsync(transaction, transaction.Client!.BankMerchantId, Code);
     }
+
+    public Task<bool> RefundAsync(PaymentTransaction transaction)
+    {
+        return bankClient.RefundAsync(transaction.PaymentId!.Value);
+    }
 }

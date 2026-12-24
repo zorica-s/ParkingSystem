@@ -90,7 +90,9 @@ public class PaymentStatusService : IPaymentStatusService
         {
             if (order.Status == OrderStatus.FAILED && request.Status == "SUCCESS")
             {
-                logger.LogWarning("Order {OrderId} is paid, refund needed: the order was already FAILED", order.Id);
+                // The order was given up, but the payment passed after all.
+                SetPaid(order, request);
+                return await SaveForRefundAsync(order, "the order was already FAILED") ? PaymentStatusResult.Handled : null;
             }
             return PaymentStatusResult.Handled;
         }
@@ -102,10 +104,7 @@ public class PaymentStatusService : IPaymentStatusService
             return await orderRepository.TrySaveAsync() ? PaymentStatusResult.Handled : null;
         }
 
-        order.Status = OrderStatus.PAID;
-        order.GlobalTransactionId = request.GlobalTransactionId;
-        // The time the bank took the money, not the time this message arrived.
-        order.PaidAt = request.AcquirerTimestamp ?? DateTime.UtcNow;
+        SetPaid(order, request);
 
         // Both return the reason if the money has to be refunded.
         var refundReason = order.Type == OrderType.INITIAL
@@ -113,19 +112,43 @@ public class PaymentStatusService : IPaymentStatusService
             : await ExtendSessionAsync(order);
 
         // The order, the session and the history are saved together.
+        var saved = refundReason == null
+            ? await orderRepository.TrySaveAsync()
+            : await SaveForRefundAsync(order, refundReason);
+        return saved ? PaymentStatusResult.Handled : null;
+    }
+
+    private static void SetPaid(ParkingOrder order, PaymentStatusRequest request)
+    {
+        order.Status = OrderStatus.PAID;
+        order.GlobalTransactionId = request.GlobalTransactionId;
+        // The time the bank took the money, not the time this message arrived.
+        order.PaidAt = request.AcquirerTimestamp ?? DateTime.UtcNow;
+    }
+
+    // The order is paid, but the user didn't get the parking. The refund is sent by PaymentCheckJob (SendRefundsAsync).
+    private async Task<bool> SaveForRefundAsync(ParkingOrder order, string reason)
+    {
+        order.Status = OrderStatus.REFUND_PENDING;
         if (!await orderRepository.TrySaveAsync())
         {
-            return null;
+            return false;
         }
+        logger.LogWarning("Order {OrderId} is paid, refund needed: {Reason}", order.Id, reason);
+        return true;
+    }
 
-        // Only after saving, so a request that lost the race never asks for a refund.
-        // (The refund itself is the next KO task, so it is logged for now.)
-        if (refundReason != null)
+    public async Task SendRefundsAsync()
+    {
+        foreach (var order in await orderRepository.GetToRefundAsync(50))
         {
-            logger.LogWarning("Order {OrderId} is paid, refund needed: {Reason}", order.Id, refundReason);
+            // The PSP and the bank refund an order only once, so it is safe to send the same request again.
+            if (await pspClient.RefundAsync(order.MerchantOrderId))
+            {
+                await orderRepository.MarkRefundedAsync(order.Id);
+                logger.LogInformation("Order {OrderId} is refunded", order.Id);
+            }
         }
-
-        return PaymentStatusResult.Handled;
     }
 
     private async Task<string?> StartSessionAsync(ParkingOrder order)

@@ -43,6 +43,23 @@ public class OrderRepository : IOrderRepository
             .ToListAsync();
     }
 
+    public Task<List<ParkingOrder>> GetToRefundAsync(int max)
+    {
+        return db.Orders
+            .AsNoTracking()
+            .Where(o => o.Status == OrderStatus.REFUND_PENDING)
+            .OrderBy(o => o.PaidAt)
+            .Take(max)
+            .ToListAsync();
+    }
+
+    public Task MarkRefundedAsync(Guid orderId)
+    {
+        return db.Orders
+            .Where(o => o.Id == orderId && o.Status == OrderStatus.REFUND_PENDING)
+            .ExecuteUpdateAsync(u => u.SetProperty(o => o.Status, OrderStatus.REFUNDED));
+    }
+
     public async Task AddAsync(ParkingOrder order)
     {
         db.Orders.Add(order);

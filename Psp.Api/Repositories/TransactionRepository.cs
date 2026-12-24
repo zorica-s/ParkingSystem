@@ -16,7 +16,7 @@ public class TransactionRepository : ITransactionRepository
 
     public Task<PaymentTransaction?> GetByOrderAsync(Guid clientId, Guid merchantOrderId)
     {
-        return db.Transactions.FirstOrDefaultAsync(t => t.ClientId == clientId && t.MerchantOrderId == merchantOrderId);
+        return db.Transactions.Include(t => t.PaymentMethod).FirstOrDefaultAsync(t => t.ClientId == clientId && t.MerchantOrderId == merchantOrderId);
     }
 
     public Task<PaymentTransaction?> GetByIdAsync(Guid id)

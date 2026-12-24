@@ -27,5 +27,9 @@ public interface IPaymentRequestRepository
     // database transaction. Returns false (and changes nothing) if there is not enough money.
     Task<bool> ReserveAndMarkPaidAsync(PaymentRequest payment, Guid payerAccountId);
 
+    // Releases the reserved money and marks the payment as REFUNDED, both in one database transaction.
+    // Returns false (and changes nothing) if the payment is not SUCCESS, so it can't be refunded twice.
+    Task<bool> TryRefundAsync(PaymentRequest payment);
+
     Task SaveAsync();
 }

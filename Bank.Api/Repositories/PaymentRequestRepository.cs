@@ -85,8 +85,7 @@ public class PaymentRequestRepository : IPaymentRequestRepository
         // One UPDATE that checks and reserves at the same time:
         //   UPDATE Accounts SET Reserved = Reserved + @amount WHERE Id = @id AND Balance - Reserved >= @amount
         // Two payments from the same account at the same time can't both pass (special case 8).
-        // QR payment is always in RSD (converted amount).
-        var amount = payment.Type == PaymentType.QR ? payment.AmountRsd!.Value : payment.Amount;
+        var amount = GetReservedAmount(payment);
         var reserved = await db.Accounts
             .Where(a => a.Id == payerAccountId && a.Balance - a.Reserved >= amount)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Reserved, a => a.Reserved + amount));
@@ -104,6 +103,34 @@ public class PaymentRequestRepository : IPaymentRequestRepository
 
         await transaction.CommitAsync();
         return true;
+    }
+
+    public async Task<bool> TryRefundAsync(PaymentRequest payment)
+    {
+        using var transaction = await db.Database.BeginTransactionAsync();
+
+        // Two refund requests at the same time can't both pass: only one of them finds the status SUCCESS.
+        var updated = await db.PaymentRequests
+            .Where(p => p.PaymentId == payment.PaymentId && p.Status == PaymentStatus.SUCCESS)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.REFUNDED));
+
+        if (updated == 1)
+        {
+            var amount = GetReservedAmount(payment);
+            await db.Accounts
+                .Where(a => a.Id == payment.PayerAccountId)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.Reserved, a => a.Reserved - amount));
+            await transaction.CommitAsync();
+        }
+
+        await db.Entry(payment).ReloadAsync();
+        return updated == 1;
+    }
+
+    // QR payment is always in RSD (converted amount).
+    private static decimal GetReservedAmount(PaymentRequest payment)
+    {
+        return payment.Type == PaymentType.QR ? payment.AmountRsd!.Value : payment.Amount;
     }
 
     public Task SaveAsync()

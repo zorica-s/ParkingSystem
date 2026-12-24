@@ -16,6 +16,10 @@ public interface IOrderRepository
     // PENDING orders whose payment was started before the given time (for the status check).
     Task<List<ParkingOrder>> GetPendingAsync(DateTime startedBefore, int max);
 
+    Task<List<ParkingOrder>> GetToRefundAsync(int max);
+
+    Task MarkRefundedAsync(Guid orderId);
+
     Task AddAsync(ParkingOrder order);
 
     // Returns false if the database refused the order because of a unique index

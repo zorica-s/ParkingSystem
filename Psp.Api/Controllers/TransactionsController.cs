@@ -44,4 +44,21 @@ public class TransactionsController : ControllerBase
             _ => Ok(response)
         };
     }
+
+    // Called by the client when the order was paid, but the service can't be given (e.g. the parking was not activated).
+    [HttpPost("{merchantOrderId}/refund")]
+    public async Task<IActionResult> Refund(
+        Guid merchantOrderId, [FromQuery] string merchantId, [FromHeader(Name = "X-Api-Key")] string? apiKey)
+    {
+        var result = await transactionService.RefundAsync(apiKey ?? "", merchantId, merchantOrderId);
+
+        return result switch
+        {
+            RefundResult.Unauthorized => Unauthorized("Wrong merchant id or API key."),
+            RefundResult.NotFound => NotFound("Transaction not found."),
+            RefundResult.NotPaid => Conflict("Only a successful payment can be refunded."),
+            RefundResult.BankFailed => StatusCode(StatusCodes.Status502BadGateway, "The bank didn't confirm the refund. Try again later."),
+            _ => Ok()
+        };
+    }
 }

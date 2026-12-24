@@ -4,6 +4,7 @@ namespace Psp.Api.Repositories;
 
 public interface ITransactionRepository
 {
+    // Also loads the payment method.
     Task<PaymentTransaction?> GetByOrderAsync(Guid clientId, Guid merchantOrderId);
 
     // Also loads the client and the client's payment methods.

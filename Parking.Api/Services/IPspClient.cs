@@ -12,4 +12,7 @@ public interface IPspClient
     // Asks the PSP for the payment status of the order. NOT_FOUND if the PSP doesn't know the order,
     // null if the PSP couldn't be reached.
     Task<PaymentStatusRequest?> GetStatusAsync(Guid merchantOrderId);
+
+    // Asks the PSP to refund the order. False if it was not confirmed.
+    Task<bool> RefundAsync(Guid merchantOrderId);
 }

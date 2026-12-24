@@ -2,6 +2,7 @@ namespace Parking.Api.Services;
 
 // Background job: every minute asks the PSP for the status of orders that stay PENDING.
 // Needed when the PSP's message didn't arrive (e.g. Parking was down), so a paid parking is still activated.
+// It also sends the refunds of paid orders whose parking couldn't be started or extended.
 public class PaymentCheckJob : BackgroundService
 {
     private readonly IServiceScopeFactory scopeFactory;
@@ -25,7 +26,9 @@ public class PaymentCheckJob : BackgroundService
             {
                 // Services and the DbContext are scoped, so a new scope is made for every run.
                 using var scope = scopeFactory.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<IPaymentStatusService>().CheckPendingAsync();
+                var paymentStatusService = scope.ServiceProvider.GetRequiredService<IPaymentStatusService>();
+                await paymentStatusService.CheckPendingAsync();
+                await paymentStatusService.SendRefundsAsync();
             }
             catch (Exception ex)
             {

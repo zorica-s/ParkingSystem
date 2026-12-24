@@ -75,6 +75,20 @@ export default function PaymentResultPage({ result }) {
         </>
       )}
 
+      {(order.status === 'REFUND_PENDING' || order.status === 'REFUNDED') && (
+        <>
+          <h1>{order.status === 'REFUNDED' ? 'Payment refunded' : 'Your money is being returned'}</h1>
+          <p>
+            The payment went through, but the parking for <b>{order.plateNumber}</b> could not be
+            {isExtension ? ' extended' : ' started'}.
+            {order.status === 'REFUNDED'
+              ? ` ${order.amount} ${order.currency} was returned to your account.`
+              : ` ${order.amount} ${order.currency} will be returned to your account in a few minutes.`}
+          </p>
+          <Link className="button" to="/parking">My parking</Link>
+        </>
+      )}
+
       {order.status === 'PENDING' && (
         <>
           <h1>{result === 'error' ? 'Something went wrong' : 'Payment is being confirmed'}</h1>

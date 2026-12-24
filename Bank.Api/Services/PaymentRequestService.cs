@@ -105,6 +105,27 @@ public class PaymentRequestService : IPaymentRequestService
         });
     }
 
+    public async Task<RefundResult> RefundAsync(string apiKey, Guid paymentId)
+    {
+        var payment = await paymentRequestRepository.GetByIdAsync(paymentId);
+        if (payment == null)
+        {
+            return RefundResult.NotFound;
+        }
+
+        if (!ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
+        {
+            return RefundResult.Unauthorized;
+        }
+
+        // False also when it was already refunded, then the answer is the same as the first time.
+        if (await paymentRequestRepository.TryRefundAsync(payment) || payment.Status == PaymentStatus.REFUNDED)
+        {
+            return RefundResult.Refunded;
+        }
+        return RefundResult.NotPaid;
+    }
+
     private CreatePaymentResponse ToResponse(PaymentRequest payment)
     {
         return new CreatePaymentResponse

@@ -40,7 +40,7 @@ Each call between services uses an API key. The receiving side only keeps the ha
 
 ## 1.4 Statuses
 
-Order: `CREATED` -> `PENDING` -> `PAID` or `FAILED`. A paid order can become `REFUNDED` if the session could not be activated or extended. Extension is also an order, just linked to an existing session.
+Order: `CREATED` -> `PENDING` -> `PAID` or `FAILED`. If the order is paid but the session could not be activated or extended, it goes to `REFUND_PENDING` and then to `REFUNDED`, so `PAID` always means that the user got the parking. Extension is also an order, just linked to an existing session.
 
 Session: `ACTIVE` -> `EXPIRED`. It can go back to `ACTIVE` only in the case when an extension was paid in time but the confirmation came late (see 1.5). Session is created only after the first order is paid.
 
@@ -66,7 +66,7 @@ Stuck payment in the bank: if the bank stops after the link was used and before 
 
 No answer in time: if a service doesn't answer in 10 seconds, it is handled the same as when it is not reachable. The result is not known, so the status doesn't change and the status check finds it later.
 
-Refund: if the payment went through but the session can't be activated or extended, Parking asks PSP for a refund and the bank releases the reserved money.
+Refund: if the payment went through but the session can't be activated or extended, Parking saves the order as `REFUND_PENDING`. The same job that does the status check asks PSP for the refund every minute, PSP asks the bank through the plug-in of the payment method that was used, and the bank releases the reserved money on the account that paid (for QR the amount in RSD). Then the payment, the transaction and the order become `REFUNDED`. The whole amount is always refunded. If a service is not reachable, the order stays `REFUND_PENDING` and it is tried again. The bank changes `SUCCESS` to `REFUNDED` with one `UPDATE` in the same database transaction as the reserved money, so a repeated request never returns the money twice.
 
 Expiry and notifications: a background job runs every 30 seconds. It sets sessions with passed EndTime to `EXPIRED` and sends notifications for sessions that reached NotifyAt (`EndTime - NotifyMinutesBefore`, default 5 min). The notification is an e-mail with the vehicle, zone, end time and a link for extension. NotificationSent is set only if the e-mail was sent, otherwise the job tries again next time. NotifyAt is calculated again after an extension (and NotificationSent goes back to false), and when the user changes the notification time on the Settings page (1-60 min). In development the e-mails are saved as `.eml` files in `Parking.Api/emails` (Email:PickupDirectory), for a real mail server Email:SmtpHost is set instead.
 

@@ -42,4 +42,19 @@ public class PaymentsController : ControllerBase
             _ => Ok(response)
         };
     }
+
+    // Called by the PSP when the client asks for a refund. The amount is not sent: the whole payment is refunded.
+    [HttpPost("{paymentId}/refund")]
+    public async Task<IActionResult> Refund(Guid paymentId, [FromHeader(Name = "X-Api-Key")] string? apiKey)
+    {
+        var result = await paymentRequestService.RefundAsync(apiKey ?? "", paymentId);
+
+        return result switch
+        {
+            RefundResult.Unauthorized => Unauthorized("Wrong API key."),
+            RefundResult.NotFound => NotFound("Payment not found."),
+            RefundResult.NotPaid => Conflict("Only a successful payment can be refunded."),
+            _ => Ok()
+        };
+    }
 }

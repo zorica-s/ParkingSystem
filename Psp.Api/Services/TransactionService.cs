@@ -1,5 +1,6 @@
 using Psp.Api.Dtos;
 using Psp.Api.Entities;
+using Psp.Api.Plugins;
 using Psp.Api.Repositories;
 using Psp.Api.Security;
 
@@ -10,17 +11,20 @@ public class TransactionService : ITransactionService
     private readonly IClientRepository clientRepository;
     private readonly ITransactionRepository transactionRepository;
     private readonly IAuditLogRepository auditLogRepository;
+    private readonly IEnumerable<IPaymentPlugin> plugins;
     private readonly IConfiguration config;
 
     public TransactionService(
         IClientRepository clientRepository,
         ITransactionRepository transactionRepository,
         IAuditLogRepository auditLogRepository,
+        IEnumerable<IPaymentPlugin> plugins,
         IConfiguration config)
     {
         this.clientRepository = clientRepository;
         this.transactionRepository = transactionRepository;
         this.auditLogRepository = auditLogRepository;
+        this.plugins = plugins;
         this.config = config;
     }
 
@@ -89,6 +93,44 @@ public class TransactionService : ITransactionService
             GlobalTransactionId = transaction.GlobalTransactionId,
             AcquirerTimestamp = transaction.AcquirerTimestamp
         });
+    }
+
+    public async Task<RefundResult> RefundAsync(string apiKey, string merchantId, Guid merchantOrderId)
+    {
+        var client = await clientRepository.GetByMerchantIdAsync(merchantId);
+        if (client == null || !ApiKeyHasher.Matches(apiKey, client.ApiKeyHash))
+        {
+            return RefundResult.Unauthorized;
+        }
+
+        var transaction = await transactionRepository.GetByOrderAsync(client.Id, merchantOrderId);
+        if (transaction == null)
+        {
+            return RefundResult.NotFound;
+        }
+        if (transaction.Status == TransactionStatus.REFUNDED)
+        {
+            return RefundResult.Refunded;
+        }
+        if (transaction.Status != TransactionStatus.SUCCESS)
+        {
+            return RefundResult.NotPaid;
+        }
+
+        // The money goes back the same way it was paid, so the plug-in of that payment method does the refund.
+        var plugin = plugins.First(p => p.Code == transaction.PaymentMethod!.Code);
+        if (!await plugin.RefundAsync(transaction))
+        {
+            return RefundResult.BankFailed;
+        }
+
+        transaction.Status = TransactionStatus.REFUNDED;
+        if (await transactionRepository.TrySaveAsync())
+        {
+            await auditLogRepository.AddAsync("TRANSACTION_REFUNDED",
+                $"Transaction {transaction.Id}, GLOBAL_TRANSACTION_ID {transaction.GlobalTransactionId}, {transaction.Amount} {transaction.Currency}");
+        }
+        return RefundResult.Refunded;
     }
 
     private (CreateTransactionStatus Status, CreateTransactionResponse? Response) UseExisting(

@@ -140,7 +140,7 @@ public class PaymentResultService : IPaymentResultService
         var url = transaction.Status switch
         {
             TransactionStatus.SUCCESS => client.SuccessUrl,
-            TransactionStatus.FAILED or TransactionStatus.EXPIRED => client.FailedUrl,
+            TransactionStatus.FAILED or TransactionStatus.EXPIRED or TransactionStatus.REFUNDED => client.FailedUrl,
 
             // No final status yet (e.g. the bank's message didn't arrive): technical error page.
             _ => client.ErrorUrl
