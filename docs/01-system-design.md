@@ -96,6 +96,8 @@ Two requests at the same moment: the bank's message and the status check can pro
 - HTTPS everywhere, API keys between services (only hashes are saved).
 - User passwords are hashed, login with JWT.
 - Changes of payment status are written to `AuditLog`, without card data.
+- IDs in the payment links are random GUIDs, so they can't be guessed.
+- Rate limiting by IP address: 10 login or registration requests per minute (Parking and the bank app login), more than that gets 429. The limit is in the configuration.
 
 PCI DSS requirements for the bank payment:
 

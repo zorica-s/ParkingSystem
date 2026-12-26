@@ -1,5 +1,6 @@
 using System.Security.Authentication;
 using System.Text;
+using System.Threading.RateLimiting;
 using Bank.Api.Data;
 using Bank.Api.Repositories;
 using Bank.Api.Security;
@@ -75,6 +76,23 @@ builder.Services.AddCors(options =>
     options.AddPolicy("MobileWeb", policy =>
         policy.WithOrigins("http://localhost:8081").AllowAnyHeader().AllowAnyMethod()));
 
+// Rate limiting: protects the login from guessing passwords.
+// Too many requests from one IP address in a minute get 429. The limits are in appsettings.json.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+        await context.HttpContext.Response.WriteAsync("Too many requests. Please wait a minute and try again.", token);
+
+    options.AddPolicy("login", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue<int>("RateLimit:LoginPerMinute"),
+            Window = TimeSpan.FromMinutes(1)
+        }));
+});
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -104,6 +122,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseCors("MobileWeb");
 }
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

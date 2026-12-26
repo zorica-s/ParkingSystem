@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Parking.Api.Dtos;
 using Parking.Api.Services;
 
@@ -8,6 +9,7 @@ namespace Parking.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 [AllowAnonymous] // register and login don't need a token
+[EnableRateLimiting("login")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService authService;

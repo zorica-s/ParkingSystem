@@ -3,6 +3,7 @@ using Bank.Api.Dtos;
 using Bank.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Bank.Api.Controllers;
 
@@ -20,6 +21,7 @@ public class MobileController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     [HttpPost("login")]
     public async Task<ActionResult<MobileLoginResponse>> Login(MobileLoginRequest request)
     {
