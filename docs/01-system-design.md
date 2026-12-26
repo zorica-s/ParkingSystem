@@ -78,16 +78,7 @@ Two requests at the same moment: the bank's message and the status check can pro
 
 ## 1.6 Special cases
 
-| # | Case | How we handle it |
-|---|---|---|
-| 1 | Amount changes during payment | amount is fixed on the order, PSP rejects the same order id with another amount, amount on the bank form can't be changed |
-| 2 | Service is not available | status check (1.5), order stays `PENDING` until we get the final status |
-| 3 | User closes the tab | bank payment link expires after 10 min, PSP transaction without a chosen method expires after 15 min. If the user already paid, Parking still gets the status from PSP or from the status check |
-| 4 | Double click | Pay button is disabled, MerchantOrderId is unique per client in PSP so the same transaction is returned, bank payment link can be used only once |
-| 5 | Late confirmation | status check (1.5) |
-| 6 | Two extensions at the same time | only one extension in progress per session |
-| 7 | Parking expires during extension payment | rule in 1.5 |
-| 8 | The bank checks the available balance and reserves the money atomically, so simultaneous payments cannot reserve more money than the account has available.
+The 8 special cases from the specification and how we handle them are in [Special cases](05-special-cases.md).
 
 ## 1.7 Security
 
@@ -99,17 +90,7 @@ Two requests at the same moment: the bank's message and the status check can pro
 - IDs in the payment links are random GUIDs, so they can't be guessed.
 - Rate limiting by IP address: 10 login or registration requests per minute (Parking and the bank app login), more than that gets 429. The limit is in the configuration.
 
-PCI DSS requirements for the bank payment:
-
-| Requirement | How it is done in the bank |
-|---|---|
-| 3 Protect stored account data | card number encrypted with AES-256-GCM, a keyed hash (HMAC) is used to find the card, only the last 4 digits are readable, CVV is never saved, keys are outside the code and the database |
-| 4 Protect card data in transmission | HTTPS only, TLS 1.2 and 1.3, card data is sent only from the bank page to the bank |
-| 7 Restrict access | everything needs a login unless it is explicitly marked as public, a bank client sees and uses only their own account, a separate API key for each direction between services |
-| 8 Identify and authenticate users | every user has their own username, passwords are hashed, 5 wrong passwords lock the login for 30 minutes, the login is valid 15 minutes |
-| 10 Log and monitor access | `AuditLogs` table: time, action, success, who, IP address, details. Logins, card and QR payments, refunds and refused API keys. The application only adds rows |
-
-The bank pages also send headers that forbid saving the page (`no-store`), scripts, and showing the page inside another site (`Content-Security-Policy`).
+The PCI DSS requirements and how they are done in the bank are in [PCI DSS](04-pci-dss.md).
 
 ## 1.8 Calls between services
 
