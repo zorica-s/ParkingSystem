@@ -1,12 +1,19 @@
+using System.Security.Authentication;
 using System.Text;
 using Bank.Api.Data;
 using Bank.Api.Repositories;
+using Bank.Api.Security;
 using Bank.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// PCI DSS requirement 4: only TLS 1.2 and 1.3.
+builder.WebHost.ConfigureKestrel(options =>
+    options.ConfigureHttpsDefaults(https => https.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13));
 
 builder.Services.AddDbContext<BankDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("BankDb")));
@@ -16,12 +23,15 @@ builder.Services.AddScoped<IMerchantRepository, MerchantRepository>();
 builder.Services.AddScoped<IPaymentRequestRepository, PaymentRequestRepository>();
 builder.Services.AddScoped<ICardRepository, CardRepository>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
 // Services
 builder.Services.AddSingleton<ICardSecurityService, CardSecurityService>();
 builder.Services.AddScoped<IPaymentRequestService, PaymentRequestService>();
 builder.Services.AddScoped<ICardPaymentService, CardPaymentService>();
 builder.Services.AddScoped<IMobileService, MobileService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditService, AuditService>();
 
 // Login for the bank mobile app (JWT). The key is in user secrets (see scripts/setup-secrets.ps1).
 var jwtKey = builder.Configuration["Jwt:Key"]
@@ -34,9 +44,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            // The login is valid exactly Jwt:ExpiresMinutes (by default 5 more minutes are allowed).
+            ClockSkew = TimeSpan.Zero
         };
     });
+
+// PCI DSS requirement 7: everything needs a login, except the controllers marked with [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Client for sending payment results to the PSP over HTTPS.
 builder.Services.AddHttpClient<IPspNotifier, PspNotifier>(client =>
@@ -66,7 +82,7 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 
     // Test accounts and cards (only in development).
     using var scope = app.Services.CreateScope();
@@ -83,6 +99,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseCors("MobileWeb");

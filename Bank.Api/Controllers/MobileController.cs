@@ -26,7 +26,7 @@ public class MobileController : ControllerBase
         var response = await mobileService.LoginAsync(request);
         if (response == null)
         {
-            return Unauthorized("Wrong username or password.");
+            return Unauthorized("Wrong username or password. After 5 wrong attempts the login is locked for 30 minutes.");
         }
         return Ok(response);
     }

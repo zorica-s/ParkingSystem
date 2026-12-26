@@ -9,6 +9,10 @@ public class Account
     public string Username { get; set; } = "";
     public string PasswordHash { get; set; } = "";
 
+    // Protection against password guessing: after 5 wrong passwords the login is locked for 30 minutes.
+    public int FailedLogins { get; set; }
+    public DateTime? LockedUntil { get; set; }
+
     public string AccountNumber { get; set; } = "";
     public string Currency { get; set; } = "";
     public decimal Balance { get; set; }

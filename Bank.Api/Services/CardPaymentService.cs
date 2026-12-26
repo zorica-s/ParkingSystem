@@ -10,17 +10,20 @@ public class CardPaymentService : ICardPaymentService
     private readonly ICardRepository cardRepository;
     private readonly ICardSecurityService cardSecurity;
     private readonly IPspNotifier pspNotifier;
+    private readonly IAuditService auditService;
 
     public CardPaymentService(
         IPaymentRequestRepository paymentRequestRepository,
         ICardRepository cardRepository,
         ICardSecurityService cardSecurity,
-        IPspNotifier pspNotifier)
+        IPspNotifier pspNotifier,
+        IAuditService auditService)
     {
         this.paymentRequestRepository = paymentRequestRepository;
         this.cardRepository = cardRepository;
         this.cardSecurity = cardSecurity;
         this.pspNotifier = pspNotifier;
+        this.auditService = auditService;
     }
 
     public async Task<PaymentPageView?> GetPageAsync(Guid paymentId)
@@ -69,6 +72,9 @@ public class CardPaymentService : ICardPaymentService
             return new CardPaymentResult { Outcome = CardPaymentOutcome.LinkClosed, Page = view, Message = "This payment link has already been used." };
         }
 
+        // Only the last 4 digits may be written to the log.
+        var cardForLog = "card ****" + check.Pan[^4..];
+
         // 3. Find the card and check its data (the CVV is calculated, it is not stored).
         var card = await cardRepository.GetByPanHashAsync(cardSecurity.HashPan(check.Pan));
         var cardDataCorrect = card != null
@@ -79,29 +85,33 @@ public class CardPaymentService : ICardPaymentService
 
         if (!cardDataCorrect)
         {
-            return await FailAsync(payment, view, "The card data is not correct.");
+            return await FailAsync(payment, view, cardForLog, "The card data is not correct.");
         }
 
         if (card!.Account!.Currency != payment.Currency)
         {
-            return await FailAsync(payment, view, $"This card can't be used for payments in {payment.Currency}.");
+            return await FailAsync(payment, view, cardForLog, $"This card can't be used for payments in {payment.Currency}.");
         }
 
         // 4. Reserve the money (the purchase is finished when the money is reserved).
         if (!await paymentRequestRepository.ReserveAndMarkPaidAsync(payment, card.AccountId))
         {
-            return await FailAsync(payment, view, "There is not enough money on the account.");
+            return await FailAsync(payment, view, cardForLog, "There is not enough money on the account.");
         }
+
+        await auditService.LogAsync("CARD_PAYMENT", true, cardForLog, $"Payment {payment.PaymentId}, {payment.Amount} {payment.Currency}");
 
         // 5. Send the result to the PSP (step 6 of the specification).
         await pspNotifier.SendResultAsync(payment);
         return new CardPaymentResult { Outcome = CardPaymentOutcome.Success, Page = view, Message = "Payment successful." };
     }
 
-    private async Task<CardPaymentResult> FailAsync(PaymentRequest payment, PaymentPageView view, string message)
+    private async Task<CardPaymentResult> FailAsync(
+        PaymentRequest payment, PaymentPageView view, string cardForLog, string message)
     {
         payment.Status = PaymentStatus.FAILED;
         await paymentRequestRepository.SaveAsync();
+        await auditService.LogAsync("CARD_PAYMENT", false, cardForLog, $"Payment {payment.PaymentId}: {message}");
         await pspNotifier.SendResultAsync(payment);
         return new CardPaymentResult { Outcome = CardPaymentOutcome.Failed, Page = view, Message = message };
     }

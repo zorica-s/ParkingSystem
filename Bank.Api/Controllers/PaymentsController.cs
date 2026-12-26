@@ -1,11 +1,13 @@
 using Bank.Api.Dtos;
 using Bank.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Controllers;
 
 [ApiController]
 [Route("api/payments")]
+[AllowAnonymous] // called by the PSP; checked with the API key instead
 public class PaymentsController : ControllerBase
 {
     private readonly IPaymentRequestService paymentRequestService;

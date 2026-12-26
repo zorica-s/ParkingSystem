@@ -12,9 +12,14 @@ namespace Bank.Api.Services;
 // Bank mobile app of the buyer: login, scanning the IPS QR code and paying from the logged-in user's account.
 public class MobileService : IMobileService
 {
+    // PCI DSS 8.3.4: lock after at most 10 wrong attempts, for at least 30 minutes.
+    private const int MaxFailedLogins = 5;
+    private static readonly TimeSpan LockTime = TimeSpan.FromMinutes(30);
+
     private readonly IAccountRepository accountRepository;
     private readonly IPaymentRequestRepository paymentRequestRepository;
     private readonly IPspNotifier pspNotifier;
+    private readonly IAuditService auditService;
     private readonly IConfiguration config;
     private readonly PasswordHasher<Account> hasher = new();
 
@@ -22,23 +27,45 @@ public class MobileService : IMobileService
         IAccountRepository accountRepository,
         IPaymentRequestRepository paymentRequestRepository,
         IPspNotifier pspNotifier,
+        IAuditService auditService,
         IConfiguration config)
     {
         this.accountRepository = accountRepository;
         this.paymentRequestRepository = paymentRequestRepository;
         this.pspNotifier = pspNotifier;
+        this.auditService = auditService;
         this.config = config;
     }
 
     public async Task<MobileLoginResponse?> LoginAsync(MobileLoginRequest request)
     {
-        var account = await accountRepository.GetByUsernameAsync(request.Username.Trim().ToLower());
-        if (account == null
-            || hasher.VerifyHashedPassword(account, account.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        // The answer is the same in all three cases, so nobody can find out which usernames exist.
+        // The real reason is only in the audit log.
+        var username = request.Username.Trim().ToLower();
+        var account = await accountRepository.GetByUsernameAsync(username);
+        if (account == null)
         {
+            await auditService.LogAsync("LOGIN", false, username, "Unknown username");
             return null;
         }
 
+        // While the login is locked, even the right password is refused.
+        var now = DateTime.UtcNow;
+        if (account.LockedUntil > now)
+        {
+            await auditService.LogAsync("LOGIN", false, username, "Login is locked");
+            return null;
+        }
+
+        if (hasher.VerifyHashedPassword(account, account.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        {
+            await accountRepository.AddFailedLoginAsync(account.Id, MaxFailedLogins, now + LockTime);
+            await auditService.LogAsync("LOGIN", false, username, "Wrong password");
+            return null;
+        }
+
+        await accountRepository.ResetFailedLoginsAsync(account.Id);
+        await auditService.LogAsync("LOGIN", true, username, "");
         return new MobileLoginResponse { Token = CreateToken(account), OwnerName = account.OwnerName };
     }
 
@@ -105,9 +132,12 @@ public class MobileService : IMobileService
             payment.Status = PaymentStatus.FAILED;
             payment.PayerAccountId = account.Id;
             await paymentRequestRepository.SaveAsync();
+            await auditService.LogAsync("QR_PAYMENT", false, account.Username, $"Payment {payment.PaymentId}: not enough money");
             await pspNotifier.SendResultAsync(payment);
             return new QrPayResponse { Success = false, Message = "There is not enough money on the account." };
         }
+
+        await auditService.LogAsync("QR_PAYMENT", true, account.Username, $"Payment {payment.PaymentId}, {payment.AmountRsd} RSD");
 
         // 4. Send the result to the PSP.
         await pspNotifier.SendResultAsync(payment);

@@ -11,17 +11,20 @@ public class PaymentRequestService : IPaymentRequestService
     private readonly IMerchantRepository merchantRepository;
     private readonly IPaymentRequestRepository paymentRequestRepository;
     private readonly IExchangeRateService exchangeRateService;
+    private readonly IAuditService auditService;
     private readonly IConfiguration config;
 
     public PaymentRequestService(
         IMerchantRepository merchantRepository,
         IPaymentRequestRepository paymentRequestRepository,
         IExchangeRateService exchangeRateService,
+        IAuditService auditService,
         IConfiguration config)
     {
         this.merchantRepository = merchantRepository;
         this.paymentRequestRepository = paymentRequestRepository;
         this.exchangeRateService = exchangeRateService;
+        this.auditService = auditService;
         this.config = config;
     }
 
@@ -31,6 +34,7 @@ public class PaymentRequestService : IPaymentRequestService
         var merchant = await merchantRepository.GetByBankMerchantIdAsync(request.MerchantId);
         if (merchant == null || !ApiKeyHasher.Matches(apiKey, merchant.ApiKeyHash))
         {
+            await auditService.LogAsync("API_KEY", false, request.MerchantId, "Create payment refused");
             return null;
         }
 
@@ -89,6 +93,7 @@ public class PaymentRequestService : IPaymentRequestService
         // so a wrong key must never look like a payment that doesn't exist.
         if (!ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
         {
+            await auditService.LogAsync("API_KEY", false, payment.Merchant.BankMerchantId, $"Status of payment {paymentId} refused");
             return (PaymentStatusResult.Unauthorized, null);
         }
 
@@ -115,15 +120,18 @@ public class PaymentRequestService : IPaymentRequestService
 
         if (!ApiKeyHasher.Matches(apiKey, payment.Merchant!.ApiKeyHash))
         {
+            await auditService.LogAsync("API_KEY", false, payment.Merchant.BankMerchantId, $"Refund of payment {paymentId} refused");
             return RefundResult.Unauthorized;
         }
 
-        // False also when it was already refunded, then the answer is the same as the first time.
-        if (await paymentRequestRepository.TryRefundAsync(payment) || payment.Status == PaymentStatus.REFUNDED)
+        if (await paymentRequestRepository.TryRefundAsync(payment))
         {
+            await auditService.LogAsync("REFUND", true, payment.Merchant.BankMerchantId, $"Payment {paymentId}, {payment.Amount} {payment.Currency}");
             return RefundResult.Refunded;
         }
-        return RefundResult.NotPaid;
+
+        // Already refunded: the answer is the same as the first time.
+        return payment.Status == PaymentStatus.REFUNDED ? RefundResult.Refunded : RefundResult.NotPaid;
     }
 
     private CreatePaymentResponse ToResponse(PaymentRequest payment)

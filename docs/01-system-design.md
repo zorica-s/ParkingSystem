@@ -97,6 +97,18 @@ Two requests at the same moment: the bank's message and the status check can pro
 - User passwords are hashed, login with JWT.
 - Changes of payment status are written to `AuditLog`, without card data.
 
+PCI DSS requirements for the bank payment:
+
+| Requirement | How it is done in the bank |
+|---|---|
+| 3 Protect stored account data | card number encrypted with AES-256-GCM, a keyed hash (HMAC) is used to find the card, only the last 4 digits are readable, CVV is never saved, keys are outside the code and the database |
+| 4 Protect card data in transmission | HTTPS only, TLS 1.2 and 1.3, card data is sent only from the bank page to the bank |
+| 7 Restrict access | everything needs a login unless it is explicitly marked as public, a bank client sees and uses only their own account, a separate API key for each direction between services |
+| 8 Identify and authenticate users | every user has their own username, passwords are hashed, 5 wrong passwords lock the login for 30 minutes, the login is valid 15 minutes |
+| 10 Log and monitor access | `AuditLogs` table: time, action, success, who, IP address, details. Logins, card and QR payments, refunds and refused API keys. The application only adds rows |
+
+The bank pages also send headers that forbid saving the page (`no-store`), scripts, and showing the page inside another site (`Content-Security-Policy`).
+
 ## 1.8 Calls between services
 
 Here are only the calls between the services. Endpoints for the user (login, vehicles, zones, orders...) will be added during implementation.

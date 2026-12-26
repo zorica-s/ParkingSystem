@@ -14,6 +14,7 @@ public class BankDbContext : DbContext
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<Merchant> Merchants => Set<Merchant>();
     public DbSet<PaymentRequest> PaymentRequests => Set<PaymentRequest>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     // All dates are saved in UTC. This marks them as UTC when they are read.
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -39,6 +40,14 @@ public class BankDbContext : DbContext
             e.Property(x => x.Reserved).HasPrecision(18, 2);
             e.HasIndex(x => x.Username).IsUnique();
             e.HasIndex(x => x.AccountNumber).IsUnique();
+        });
+
+        modelBuilder.Entity<AuditLog>(e =>
+        {
+            e.Property(x => x.Action).HasMaxLength(50);
+            e.Property(x => x.Actor).HasMaxLength(100);
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.Property(x => x.Details).HasMaxLength(500);
         });
 
         modelBuilder.Entity<Card>(e =>

@@ -22,4 +22,22 @@ public class AccountRepository : IAccountRepository
     {
         return db.Accounts.FirstOrDefaultAsync(a => a.Id == id);
     }
+
+    public Task AddFailedLoginAsync(Guid id, int maxFailedLogins, DateTime lockUntil)
+    {
+        return db.Accounts
+            .Where(a => a.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.LockedUntil, a => a.FailedLogins + 1 >= maxFailedLogins ? lockUntil : a.LockedUntil)
+                .SetProperty(a => a.FailedLogins, a => a.FailedLogins + 1 >= maxFailedLogins ? 0 : a.FailedLogins + 1));
+    }
+
+    public Task ResetFailedLoginsAsync(Guid id)
+    {
+        return db.Accounts
+            .Where(a => a.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.FailedLogins, 0)
+                .SetProperty(a => a.LockedUntil, (DateTime?)null));
+    }
 }

@@ -1,11 +1,13 @@
 using Bank.Api.Pages;
 using Bank.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Controllers;
 
 // The bank payment page that the user sees (PAYMENT_URL). Not an API for other services.
 [Route("pay")]
+[AllowAnonymous] // the buyer pays with card data, without a bank login
 public class PayController : Controller
 {
     private readonly ICardPaymentService cardPaymentService;
