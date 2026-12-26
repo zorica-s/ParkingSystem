@@ -5,3 +5,4 @@
 3. [Sequence diagrams](03-sequence-diagrams.md)
 4. [PCI DSS](04-pci-dss.md)
 5. [Special cases](05-special-cases.md)
+6. [Performance test](06-performance.md)

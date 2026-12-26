@@ -108,6 +108,16 @@ if (app.Environment.IsDevelopment())
         scope.ServiceProvider.GetRequiredService<BankDbContext>(),
         scope.ServiceProvider.GetRequiredService<ICardSecurityService>(),
         app.Logger);
+
+    // Test cards for the performance test (see performance/run-test.ps1).
+    var cardsFile = app.Configuration["PerformanceTest:CardsFile"];
+    if (!string.IsNullOrEmpty(cardsFile))
+    {
+        PerformanceDataSeeder.Seed(
+            scope.ServiceProvider.GetRequiredService<BankDbContext>(),
+            scope.ServiceProvider.GetRequiredService<ICardSecurityService>(),
+            cardsFile);
+    }
 }
 
 // Register the merchants from configuration (e.g. the parking system).

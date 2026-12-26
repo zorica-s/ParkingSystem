@@ -61,3 +61,9 @@ nunit-*.xml
 
 # Expiry e-mails saved in development (Email:PickupDirectory)
 Parking.Api/emails/
+
+# Performance test: Python environment, test cards and results
+performance/.venv/
+performance/*.csv
+performance/__pycache__/
+performance/results/
